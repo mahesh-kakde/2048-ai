@@ -36,14 +36,6 @@
         {
           "key": "Cross-Origin-Opener-Policy",
           "value": "same-origin"
-        },
-        {
-          "key": "Access-Control-Allow-Origin",
-          "value": "https://2048.maheshkakde.com"
-        },
-        {
-          "key": "Vary",
-          "value": "Origin"
         }
       ]
     },

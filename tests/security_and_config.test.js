@@ -47,9 +47,8 @@ test('vercel.json enforces hashed wasm immutability and strict CSP without unsaf
 
   assert.equal(headers['Cross-Origin-Resource-Policy'], 'same-origin');
   assert.equal(headers['Cross-Origin-Opener-Policy'], 'same-origin');
-  assert.equal(headers['Access-Control-Allow-Origin'], 'https://2048.maheshkakde.com');
-  assert.equal(headers['Vary'], 'Origin');
-  assert.notEqual(headers['Access-Control-Allow-Origin'], '*');
+  assert.equal(headers['Access-Control-Allow-Origin'], undefined);
+  assert.equal(headers['Vary'], undefined);
 
   for (const file of ['index.html', '404.html']) {
     const content = fs.readFileSync(path.join(ROOT, file), 'utf8');
