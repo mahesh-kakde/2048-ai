@@ -204,8 +204,9 @@ try {
   assert.equal(await page.evaluate(() => Boolean(document.querySelector('noscript'))), true);
 
   for (const staticPath of ['/favicon.ico', '/robots.txt']) {
-    const r = await page.goto(`${baseUrl}${staticPath}`);
+    const r = await context.request.get(`${baseUrl}${staticPath}`);
     assert.equal(r.status(), 200, `expected 200 on ${staticPath}`);
+    assert.ok((await r.body()).length > 0, `empty body on ${staticPath}`);
   }
 
   // verify non-runtime files are not served from dist
