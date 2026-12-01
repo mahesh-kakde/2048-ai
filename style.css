@@ -626,7 +626,12 @@ body {
 }
 
 .board.turbo ~ .tile {
-  transition: top 50ms linear, left 50ms linear;
+  transition: top 28ms linear, left 28ms linear;
+}
+
+.board.turbo ~ .tile.tile-new,
+.board.turbo ~ .tile.tile-merged {
+  animation-duration: 35ms;
 }
 
 .btn:focus-visible,

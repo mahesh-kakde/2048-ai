@@ -116,6 +116,17 @@ test('UI uses CSS grid variables, slides tiles cleanly without leaks, and separa
   timers.flushAll();
   assert.equal(wrapperEl.children.filter(c => c.classList.contains('tile-retiring')).length, 0);
 
+  // turbo retiring-tile cleanup completes before the 40ms turbo ai step delay
+  ctx.UI.set_turbo(true);
+  ctx.UI.render([[8, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], null, [[0, 0]], [
+    { from: [0, 0], to: [0, 0], value: 4, merged: true },
+    { from: [0, 1], to: [0, 0], value: 4, merged: true }
+  ]);
+  const turboCleanup = timers.list().find(t => t.delay < 40);
+  assert.ok(turboCleanup && turboCleanup.delay === 32);
+  timers.flushAll();
+  ctx.UI.set_turbo(false);
+
   for (let d = 0; d < 4; d++) ctx.Game.do_move(d);
   assert.equal(dom.getEl('hud-val-up').textContent, '—');
   assert.equal(dom.getEl('latency-badge').textContent, '-- ms');

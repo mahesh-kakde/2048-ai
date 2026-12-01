@@ -173,7 +173,7 @@ const UI = (() => {
     retiring_tiles = new_retiring;
 
     if (retiring_tiles.length > 0) {
-      const cleanup_ms = board_el.classList.contains('turbo') ? 55 : 155;
+      const cleanup_ms = board_el.classList.contains('turbo') ? 32 : 155;
       cleanup_timer = setTimeout(clear_retiring, cleanup_ms);
     }
   }
