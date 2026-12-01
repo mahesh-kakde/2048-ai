@@ -122,6 +122,20 @@ const Game = (() => {
   const new_game_btn = document.getElementById('new-game-btn');
   const retry_btn = document.getElementById('retry-btn');
   let turbo_mode = false;
+  let pending_save = false;
+  let pending_best = false;
+  let ai_save_counter = 0;
+
+  function flush_storage() {
+    if (pending_best) {
+      pending_best = false;
+      storage_set('2048-best', best);
+    }
+    if (pending_save) {
+      pending_save = false;
+      save_state();
+    }
+  }
 
   function clear_saved_state() {
     if (storage_get('2048-state') !== null) {
@@ -153,9 +167,10 @@ const Game = (() => {
         const clean_row = [];
         for (let c = 0; c < 4; c++) {
           const v = row[c];
-          if (!Number.isInteger(v) || v < 0) return null;
+          if (!Number.isSafeInteger(v) || v < 0) return null;
           if (v !== 0) {
-            if (v < 2 || !Number.isInteger(Math.log2(v))) return null;
+            const valid_pow = v >= 2 && (v < 0x40000000 ? (v & (v - 1)) === 0 : Number.isInteger(Math.log2(v)));
+            if (!valid_pow) return null;
             non_zero++;
           }
           clean_row.push(v);
@@ -199,7 +214,12 @@ const Game = (() => {
 
     if (score > best) {
       best = score;
-      storage_set('2048-best', best);
+      if (ai_playing) {
+        pending_best = true;
+      } else {
+        pending_best = false;
+        storage_set('2048-best', best);
+      }
     }
 
     UI.update_score(score);
@@ -208,6 +228,12 @@ const Game = (() => {
 
     if (is_game_over(board)) {
       game_over = true;
+      pending_save = false;
+      ai_save_counter = 0;
+      if (pending_best) {
+        pending_best = false;
+        storage_set('2048-best', best);
+      }
       clear_saved_state();
       clear_game_over_timer();
       game_over_timer_id = setTimeout(() => {
@@ -217,8 +243,16 @@ const Game = (() => {
           if (typeof UI.announce === 'function') UI.announce(`game over, final score ${score}`);
         }
       }, 300);
-    } else {
+    } else if (!ai_playing) {
+      pending_save = false;
       save_state();
+    } else {
+      pending_save = true;
+      ai_save_counter++;
+      if (ai_save_counter >= 12) {
+        ai_save_counter = 0;
+        flush_storage();
+      }
     }
   }
 
@@ -233,6 +267,8 @@ const Game = (() => {
     input_locked = false;
     ai_playing = false;
     ai_btn.textContent = 'let ai play';
+    if (ai_btn && ai_btn.classList) ai_btn.classList.remove('btn-ai-active');
+    if (ai_btn && ai_btn.setAttribute) ai_btn.setAttribute('aria-pressed', 'false');
     if (typeof UI.update_latency === 'function') UI.update_latency(null);
     if (typeof UI.update_decision_hud === 'function') UI.update_decision_hud(null);
     UI.hide_message();
@@ -246,6 +282,12 @@ const Game = (() => {
     clear_ai_timer();
     clear_game_over_timer();
     clear_input_lock_timer();
+    pending_save = false;
+    ai_save_counter = 0;
+    if (pending_best) {
+      pending_best = false;
+      storage_set('2048-best', best);
+    }
     clear_saved_state();
     apply_board_state(create_board(), 0);
     if (!skip_announce && typeof UI.announce === 'function') UI.announce('new game started');
@@ -317,7 +359,7 @@ const Game = (() => {
   let touch_active = false;
 
   function handle_touch_start(e) {
-    if (ai_playing || is_modal_open() || !e.touches || e.touches.length === 0) {
+    if (ai_playing || is_modal_open() || !e.touches || e.touches.length !== 1) {
       touch_active = false;
       return;
     }
@@ -356,6 +398,7 @@ const Game = (() => {
     if (speed_btn) {
       speed_btn.textContent = turbo_mode ? 'speed: turbo' : 'speed: normal';
       speed_btn.classList.toggle('btn-turbo', turbo_mode);
+      if (speed_btn.setAttribute) speed_btn.setAttribute('aria-pressed', turbo_mode ? 'true' : 'false');
     }
     if (typeof UI.set_turbo === 'function') UI.set_turbo(turbo_mode);
   }
@@ -371,7 +414,11 @@ const Game = (() => {
     ai_run_token++;
     clear_ai_timer();
     ai_playing = false;
+    ai_save_counter = 0;
+    flush_storage();
     ai_btn.textContent = 'let ai play';
+    if (ai_btn && ai_btn.classList) ai_btn.classList.remove('btn-ai-active');
+    if (ai_btn && ai_btn.setAttribute) ai_btn.setAttribute('aria-pressed', 'false');
     if (typeof UI.update_latency === 'function') UI.update_latency(null);
     if (clear_hud && typeof UI.update_decision_hud === 'function') UI.update_decision_hud(null);
   }
@@ -467,9 +514,7 @@ const Game = (() => {
     input_locked = false;
 
     if (ai_playing) {
-      ai_playing = false;
-      ai_btn.textContent = 'let ai play';
-      if (typeof UI.update_latency === 'function') UI.update_latency(null);
+      stop_ai_ui(false);
       return;
     }
 
@@ -477,6 +522,8 @@ const Game = (() => {
 
     ai_playing = true;
     ai_btn.textContent = 'stop ai';
+    if (ai_btn && ai_btn.classList) ai_btn.classList.add('btn-ai-active');
+    if (ai_btn && ai_btn.setAttribute) ai_btn.setAttribute('aria-pressed', 'true');
     if (can_use_async_ai()) {
       ai_step_async(ai_run_token);
     } else {
@@ -562,10 +609,14 @@ const Game = (() => {
     tab_btns.forEach((btn, idx) => {
       btn.addEventListener('click', () => activate_tab(btn));
       btn.addEventListener('keydown', e => {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        let target_idx = -1;
+        if (e.key === 'ArrowRight') target_idx = (idx + 1) % tab_btns.length;
+        else if (e.key === 'ArrowLeft') target_idx = (idx - 1 + tab_btns.length) % tab_btns.length;
+        else if (e.key === 'Home') target_idx = 0;
+        else if (e.key === 'End') target_idx = tab_btns.length - 1;
+        if (target_idx !== -1) {
           e.preventDefault();
-          const step = e.key === 'ArrowRight' ? 1 : -1;
-          const next_btn = tab_btns[(idx + step + tab_btns.length) % tab_btns.length];
+          const next_btn = tab_btns[target_idx];
           if (next_btn) {
             activate_tab(next_btn);
             if (typeof next_btn.focus === 'function') next_btn.focus();
@@ -587,6 +638,12 @@ const Game = (() => {
       window.addEventListener('unhandledrejection', e => {
         report_error('unhandled_rejection', (e && e.reason) || 'rejected promise');
       });
+      window.addEventListener('pagehide', flush_storage);
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) flush_storage();
+        });
+      }
     }
 
     // purge obsolete v3/v4 prototype storage left in returning visitors' browsers

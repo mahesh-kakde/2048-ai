@@ -90,4 +90,11 @@ test('spawn, game-over detection, and corner anchor invariant checks behave corr
   const preserved = [[65536, 32, 16, 8], [4, 8, 16, 32], [2, 4, 8, 16], [2, 4, 8, 0]];
   assert.equal(ctx.check_anchor_violation(before, violated), true);
   assert.equal(ctx.check_anchor_violation(before, preserved), false);
+
+  const noopMove = ctx.move(before, 99);
+  assert.equal(noopMove.moved, false);
+  assert.equal(noopMove.score, 0);
+  const noopTrace = ctx.trace_move(before, -1);
+  assert.equal(noopTrace.moved, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(noopTrace.movements)), []);
 });

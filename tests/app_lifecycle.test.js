@@ -194,13 +194,18 @@ test('info modal manages aria state, tablist keyboard switching, focus trap, and
   assert.equal(overlay.getAttribute('aria-hidden'), 'false');
   assert.equal(dom.document.activeElement, closeBtn);
 
-  // switch tabs via ArrowRight key on tablist button
+  // switch tabs via ArrowRight, Home, and End keys on tablist button
   dom.listeners['tab-btn-benchmark:keydown']({ key: 'ArrowRight', preventDefault() {} });
   assert.equal(tab1.getAttribute('aria-selected'), 'false');
   assert.equal(tab2.getAttribute('aria-selected'), 'true');
   assert.equal(panel1.getAttribute('aria-hidden'), 'true');
   assert.equal(panel2.getAttribute('aria-hidden'), 'false');
   assert.equal(dom.document.activeElement, tab2);
+
+  dom.listeners['tab-btn-technical:keydown']({ key: 'Home', preventDefault() {} });
+  assert.equal(tab1.getAttribute('aria-selected'), 'true');
+  dom.listeners['tab-btn-benchmark:keydown']({ key: 'End', preventDefault() {} });
+  assert.equal(tab2.getAttribute('aria-selected'), 'true');
 
   // wrap Tab forward from last focusable modal control back to first (#modal-close)
   let prevented = false;
@@ -244,10 +249,12 @@ test('modal open blocks arrow keys and board-scoped swipes from mutating game st
   assert.equal(JSON.stringify(ctx.Game.get_board()), before);
   assert.equal(ctx.window.Telemetry.get_report().moves_human, 0);
 
-  // orphan touchend or cancelled swipe when modal closes should not move board
+  // orphan touchend, cancelled swipe, or multi-touch pinch should not move board
   dom.listeners['doc:keydown']({ key: 'Escape', preventDefault() {} });
   dom.listeners['board-wrapper:touchstart']({ touches: [{ clientX: 200, clientY: 200 }] });
   dom.listeners['board-wrapper:touchcancel']();
+  dom.listeners['board-wrapper:touchend']({ changedTouches: [{ clientX: 50, clientY: 200 }] });
+  dom.listeners['board-wrapper:touchstart']({ touches: [{ clientX: 200, clientY: 200 }, { clientX: 220, clientY: 220 }] });
   dom.listeners['board-wrapper:touchend']({ changedTouches: [{ clientX: 50, clientY: 200 }] });
   assert.equal(ctx.window.Telemetry.get_report().moves_human, 0);
 });
@@ -388,6 +395,18 @@ test('autosave restores valid mid-game state, ignores corrupted storage, support
   app.dom.listeners['new-game-btn:click']();
   assert.equal(persisted['2048-state'], undefined);
   assert.equal(app.dom.getEl('game-announcer').textContent, 'new game started');
+
+  // speed/ai aria-pressed toggles and batched AI storage flush on pause
+  app.dom.listeners['speed-btn:click']();
+  assert.equal(app.dom.getEl('speed-btn').getAttribute('aria-pressed'), 'true');
+  app.dom.listeners['ai-btn:click']();
+  assert.equal(app.dom.getEl('ai-btn').getAttribute('aria-pressed'), 'true');
+  const nextAiTimer = app.timers.list().find(t => t.delay === 68);
+  assert.ok(nextAiTimer);
+  nextAiTimer.fn();
+  app.dom.listeners['ai-btn:click']();
+  assert.equal(app.dom.getEl('ai-btn').getAttribute('aria-pressed'), 'false');
+  assert.ok(persisted['2048-state']);
 
   // corrupted or already-dead saved state falls back to a fresh playable board
   for (const bad of ['{broken', JSON.stringify({ board: [[3, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], score: 10 }), JSON.stringify({ board: [[2, 4, 2, 4], [4, 2, 4, 2], [2, 4, 2, 4], [4, 2, 4, 2]], score: 50 })]) {

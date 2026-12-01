@@ -19,27 +19,6 @@ function spawn(board) {
   return { board: b, pos: [r, c] };
 }
 
-// slides a single row left, merging tiles. returns { row, score }
-function slide_row(row) {
-  let score = 0;
-
-  // compact: remove zeros, push values left
-  let vals = row.filter(v => v !== 0);
-
-  // merge adjacent equal tiles (left to right, each tile merges at most once)
-  for (let i = 0; i < vals.length - 1; i++) {
-    if (vals[i] === vals[i + 1]) {
-      vals[i] *= 2;
-      score += vals[i];
-      vals.splice(i + 1, 1);
-    }
-  }
-
-  // pad with zeros on the right
-  while (vals.length < 4) vals.push(0);
-  return { row: vals, score };
-}
-
 const LINE_COORDS = [0, 1, 2, 3].map(dir =>
   [0, 1, 2, 3].map(i => {
     const coords = [];
@@ -54,27 +33,55 @@ const LINE_COORDS = [0, 1, 2, 3].map(dir =>
 );
 
 function move(board, direction) {
-  const b = clone(board);
+  const lines = LINE_COORDS[direction];
+  if (!lines) return { board: clone(board), score: 0, moved: false };
+
+  const b = [
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0]
+  ];
   let score = 0;
   let moved = false;
-  const lines = LINE_COORDS[direction];
 
   for (let i = 0; i < 4; i++) {
     const coords = lines[i];
-    const row = [
-      b[coords[0][0]][coords[0][1]],
-      b[coords[1][0]][coords[1][1]],
-      b[coords[2][0]][coords[2][1]],
-      b[coords[3][0]][coords[3][1]]
-    ];
-
-    const result = slide_row(row);
-    score += result.score;
+    let out_idx = 0;
+    let prev = 0;
+    let prev_src = -1;
 
     for (let j = 0; j < 4; j++) {
       const [r, c] = coords[j];
-      if (b[r][c] !== result.row[j]) moved = true;
-      b[r][c] = result.row[j];
+      const v = board[r][c];
+      if (v === 0) continue;
+
+      if (prev === 0) {
+        prev = v;
+        prev_src = j;
+      } else if (prev === v) {
+        const merged = v * 2;
+        const [dr, dc] = coords[out_idx];
+        b[dr][dc] = merged;
+        score += merged;
+        moved = true;
+        out_idx++;
+        prev = 0;
+        prev_src = -1;
+      } else {
+        const [dr, dc] = coords[out_idx];
+        b[dr][dc] = prev;
+        if (prev_src !== out_idx) moved = true;
+        out_idx++;
+        prev = v;
+        prev_src = j;
+      }
+    }
+
+    if (prev !== 0) {
+      const [dr, dc] = coords[out_idx];
+      b[dr][dc] = prev;
+      if (prev_src !== out_idx) moved = true;
     }
   }
 
@@ -82,6 +89,9 @@ function move(board, direction) {
 }
 
 function trace_move(board, direction) {
+  const lines = LINE_COORDS[direction];
+  if (!lines) return { board: clone(board), score: 0, moved: false, movements: [], merges: [] };
+
   const b = [
     [0, 0, 0, 0],
     [0, 0, 0, 0],
@@ -92,7 +102,6 @@ function trace_move(board, direction) {
   let moved = false;
   const movements = [];
   const merges = [];
-  const lines = LINE_COORDS[direction];
 
   for (let i = 0; i < 4; i++) {
     const coords = lines[i];

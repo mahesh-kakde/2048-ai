@@ -103,14 +103,15 @@ test('accessibility markup, reduced motion, reflow overflow, and wcag aa contras
   for (const v of [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048]) {
     assert.ok(cr(varMap['--tile-text-dark'], varMap[`--tile-${v}`]) >= 4.5, `tile-${v} contrast < 4.5`);
   }
-  assert.ok(cr('#ffffff', '#4a423b') >= 4.5, 'primary button contrast < 4.5');
+  assert.ok(cr('#ffffff', varMap['--accent']) >= 4.5, 'primary button contrast < 4.5');
   assert.ok(cr(varMap['--tile-text-dark'], varMap['--surface-elevated']) >= 4.5, 'score card contrast < 4.5');
   assert.ok(cr(varMap['--tile-text-dark'], varMap['--surface-muted']) >= 4.5, 'best card contrast < 4.5');
-  assert.ok(cr(varMap['--tile-text-dark'], '#ede6d8') >= 4.5, 'hud neutral card contrast < 4.5');
-  assert.ok(cr(varMap['--tile-text-dark'], '#f2cf66') >= 4.5, 'hud best card contrast < 4.5');
-  assert.ok(cr(varMap['--text-light'], '#f6f2ea') >= 4.5, 'hud invalid card contrast < 4.5');
-  assert.ok(cr('#7f1d1d', '#fde8e8') >= 4.5, 'hud danger card contrast < 4.5');
-  assert.ok(cr('#756a60', varMap['--bg']) >= 4.5, '404 hero number contrast < 4.5');
+  assert.ok(cr(varMap['--tile-text-dark'], varMap['--surface-subtle']) >= 4.5, 'hud neutral card contrast < 4.5');
+  assert.ok(cr(varMap['--accent-hover'], varMap['--accent-soft']) >= 4.5, 'hud best card contrast < 4.5');
+  assert.ok(cr(varMap['--text-light'], varMap['--surface-muted']) >= 4.5, 'hud invalid card contrast < 4.5');
+  assert.ok(cr('#b91c1c', '#fef2f2') >= 4.5, 'hud danger card contrast < 4.5');
+  assert.ok(cr('#78350f', '#fffbeb') >= 4.5, 'turbo / notice contrast < 4.5');
+  assert.ok(cr(varMap['--accent'], varMap['--bg']) >= 4.5, '404 hero number contrast < 4.5');
 });
 
 test('benchmark images use stripped WebP assets with intrinsic dimensions and eager modal visibility', () => {

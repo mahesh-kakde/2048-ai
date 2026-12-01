@@ -85,21 +85,30 @@ function buildDist(outDir = path.join(ROOT, 'dist'), rootDir = ROOT) {
     let content = fs.readFileSync(src);
     if (rel === 'style.css') {
       const fontOrig = 'fonts/google-sans-latin.woff2';
-      content = Buffer.from(content.toString('utf8').split(fontOrig).join(assetMap[fontOrig]), 'utf8');
+      const cssText = content.toString('utf8');
+      if (!cssText.includes(fontOrig)) {
+        throw new Error(`font asset reference missing in ${rel}`);
+      }
+      content = Buffer.from(cssText.split(fontOrig).join(assetMap[fontOrig]), 'utf8');
     } else if (rel === 'js/ai.js') {
       // production serves wasm via fetch(); keep embedded base64 only in source for local file:// use
       content = Buffer.from(stripEmbeddedWasm(content.toString('utf8')), 'utf8');
     } else if (rel === 'js/ai_worker.js') {
       const gameHashed = path.posix.basename(assetMap['js/game.js']);
       const aiHashed = path.posix.basename(assetMap['js/ai.js']);
-      let text = content.toString('utf8');
-      text = text.replace("'game.js'", `'${gameHashed}'`).replace("'ai.js'", `'${aiHashed}'`);
+      const origWorker = content.toString('utf8');
+      const text = origWorker.replace("'game.js'", `'${gameHashed}'`).replace("'ai.js'", `'${aiHashed}'`);
+      if (!text.includes(`'${gameHashed}'`) || !text.includes(`'${aiHashed}'`)) {
+        throw new Error(`script reference missing in ${rel}`);
+      }
       content = Buffer.from(text, 'utf8');
     } else if (rel === 'js/main.js') {
-      content = Buffer.from(
-        content.toString('utf8').replace("'js/ai_worker.js'", `'${assetMap['js/ai_worker.js']}'`),
-        'utf8'
-      );
+      const origMain = content.toString('utf8');
+      const text = origMain.replace("'js/ai_worker.js'", `'${assetMap['js/ai_worker.js']}'`);
+      if (text === origMain) {
+        throw new Error(`worker reference missing in ${rel}`);
+      }
+      content = Buffer.from(text, 'utf8');
     }
     const hashedRel = toHashedRelPath(rel, content);
     assetMap[rel] = hashedRel;

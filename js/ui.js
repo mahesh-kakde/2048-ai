@@ -15,6 +15,10 @@ const UI = (() => {
   ];
   let retiring_tiles = [];
   let cleanup_timer = null;
+  let last_score = null;
+  let last_best = null;
+  let last_latency_text = null;
+  let last_hud_cleared = false;
 
   function set_tile_position(el, row, col) {
     el.style.setProperty('--row', row);
@@ -181,10 +185,14 @@ const UI = (() => {
   }
 
   function update_score(score) {
+    if (score === last_score) return;
+    last_score = score;
     score_el.textContent = score;
   }
 
   function update_best(best) {
+    if (best === last_best) return;
+    last_best = best;
     best_el.textContent = best;
   }
 
@@ -224,15 +232,19 @@ const UI = (() => {
 
   function update_latency(ms) {
     if (!latency_el) return;
+    let text;
     if (ms === null || ms === undefined) {
-      latency_el.textContent = '-- ms';
+      text = '-- ms';
     } else if (typeof ms === 'string') {
-      latency_el.textContent = ms;
+      text = ms;
     } else if (ms < 1) {
-      latency_el.textContent = `${ms.toFixed(1)} ms`;
+      text = `${ms.toFixed(1)} ms`;
     } else {
-      latency_el.textContent = `${Math.round(ms)} ms`;
+      text = `${Math.round(ms)} ms`;
     }
+    if (text === last_latency_text) return;
+    last_latency_text = text;
+    latency_el.textContent = text;
   }
 
   function set_turbo(is_turbo) {
@@ -269,6 +281,8 @@ const UI = (() => {
   function update_decision_hud(telemetry) {
     if (!hud_el) return;
     if (!telemetry) {
+      if (last_hud_cleared) return;
+      last_hud_cleared = true;
       for (let d = 0; d < 4; d++) {
         const item = hud_dirs[d];
         if (!item || !item.el) continue;
@@ -278,6 +292,7 @@ const UI = (() => {
       }
       return;
     }
+    last_hud_cleared = false;
 
     const vals = [telemetry.up, telemetry.right, telemetry.down, telemetry.left];
     const best_d = telemetry.best_dir;
@@ -290,7 +305,7 @@ const UI = (() => {
     let numeric_count = 0;
     for (let d = 0; d < 4; d++) {
       const v = vals[d];
-      if (typeof v === 'number') {
+      if (typeof v === 'number' && Number.isFinite(v)) {
         numeric_count++;
         if (v > forced_max_v) forced_max_v = v;
         if (v > -5e9) {
@@ -310,7 +325,7 @@ const UI = (() => {
       const temp = Math.max(10, Math.abs(base_scale) * 0.05);
       for (let d = 0; d < 4; d++) {
         const v = vals[d];
-        if (typeof v === 'number' && (all_forced_danger || v > -5e9)) {
+        if (typeof v === 'number' && Number.isFinite(v) && (all_forced_danger || v > -5e9)) {
           const diff = (v - ref_max) / temp;
           const w = Math.exp(Math.max(-20, diff));
           weights[d] = w;
@@ -348,7 +363,7 @@ const UI = (() => {
       const item = hud_dirs[d];
       if (!item || !item.el) continue;
       const v = vals[d];
-      const is_danger = typeof v === 'number' && v < -5e9;
+      const is_danger = typeof v === 'number' && Number.isFinite(v) && v < -5e9;
       const is_best = d === best_d;
       const is_forced_best = all_forced_danger && is_best && is_danger;
 

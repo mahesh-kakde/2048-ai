@@ -35,15 +35,22 @@ function buildWasm(rootDir = ROOT) {
     fs.writeFileSync(path.join(rootDir, rel), buf);
 
     const aiPath = path.join(rootDir, 'js', 'ai.js');
-    let ai = fs.readFileSync(aiPath, 'utf8');
-    ai = ai.replace(
+    const origAi = fs.readFileSync(aiPath, 'utf8');
+    let ai = origAi.replace(
       /const EMBEDDED_WASM_B64 = "[^"]*";/,
       `const EMBEDDED_WASM_B64 = "${buf.toString('base64')}";`
     );
+    if (ai === origAi && !origAi.includes(`"${buf.toString('base64')}"`)) {
+      throw new Error('EMBEDDED_WASM_B64 constant missing in js/ai.js');
+    }
+    const beforePathReplace = ai;
     ai = ai.replace(
       /const WASM_BINARY_PATH = '[^']+';/,
       `const WASM_BINARY_PATH = '${rel}';`
     );
+    if (ai === beforePathReplace && !beforePathReplace.includes(`'${rel}'`)) {
+      throw new Error('WASM_BINARY_PATH constant missing in js/ai.js');
+    }
     fs.writeFileSync(aiPath, ai);
     return { rel, bytes: buf.length };
   } finally {

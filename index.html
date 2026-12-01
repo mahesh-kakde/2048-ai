@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="2048 with an ai agent powered by compiled webassembly expectimax search and 16-bit monotonic evaluation. runs fully in the browser.">
-  <meta name="theme-color" content="#faf8f0">
+  <meta name="theme-color" content="#f6f6f4">
   <link rel="canonical" href="https://2048.maheshkakde.com/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="2048-ai | Mahesh Kakde">
@@ -21,15 +21,17 @@
 </head>
 <body>
 
-  <span class="version-tag">v4.1.0</span>
-
   <div class="app-shell">
 
-    <main class="container">
+    <header class="top-bar">
+      <div class="brand-lockup">
+        <h1 class="title">2048 ai</h1>
+        <span class="version-tag">v4.1.0</span>
+      </div>
+      <button type="button" class="btn-nerds" id="info-btn">info for nerds</button>
+    </header>
 
-      <header class="brand-bar">
-        <h1 class="title">2048 <span class="title-accent">AI</span></h1>
-      </header>
+    <main class="container">
 
       <section class="board-stage" aria-label="2048 game board">
         <div class="board-wrapper">
@@ -54,16 +56,12 @@
 
           <div class="game-message" id="game-message">
             <p id="message-text">game over</p>
-            <button type="button" class="btn" id="retry-btn">try again</button>
+            <button type="button" class="btn btn-primary" id="retry-btn">try again</button>
           </div>
         </div>
       </section>
 
-      <div class="side-panel">
-        <div class="panel-header">
-          <button type="button" class="btn-nerds" id="info-btn">info for nerds</button>
-        </div>
-
+      <aside class="side-panel" aria-label="score, ai telemetry, and controls">
         <noscript>
           <div class="noscript-banner" role="alert">javascript is required to play 2048 and run the webassembly ai engine.</div>
         </noscript>
@@ -86,21 +84,25 @@
           </div>
           <div class="hud-grid">
             <div class="hud-dir" data-dir="0" id="hud-dir-up">
+              <svg class="hud-arrow" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 11.5V2.5M7 2.5L3.25 6.25M7 2.5L10.75 6.25"/></svg>
               <span class="hud-label">up</span>
               <span class="hud-val" id="hud-val-up">&mdash;</span>
               <span class="hud-prob" id="hud-prob-up"></span>
             </div>
             <div class="hud-dir" data-dir="1" id="hud-dir-right">
+              <svg class="hud-arrow" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 11.5V2.5M7 2.5L3.25 6.25M7 2.5L10.75 6.25"/></svg>
               <span class="hud-label">right</span>
               <span class="hud-val" id="hud-val-right">&mdash;</span>
               <span class="hud-prob" id="hud-prob-right"></span>
             </div>
             <div class="hud-dir" data-dir="2" id="hud-dir-down">
+              <svg class="hud-arrow" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 11.5V2.5M7 2.5L3.25 6.25M7 2.5L10.75 6.25"/></svg>
               <span class="hud-label">down</span>
               <span class="hud-val" id="hud-val-down">&mdash;</span>
               <span class="hud-prob" id="hud-prob-down"></span>
             </div>
             <div class="hud-dir" data-dir="3" id="hud-dir-left">
+              <svg class="hud-arrow" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 11.5V2.5M7 2.5L3.25 6.25M7 2.5L10.75 6.25"/></svg>
               <span class="hud-label">left</span>
               <span class="hud-val" id="hud-val-left">&mdash;</span>
               <span class="hud-prob" id="hud-prob-left"></span>
@@ -109,8 +111,8 @@
         </div>
 
         <div class="controls">
-          <button type="button" class="btn btn-primary btn-ai" id="ai-btn">let ai play</button>
-          <button type="button" class="btn btn-speed" id="speed-btn">speed: normal</button>
+          <button type="button" class="btn btn-primary btn-ai" id="ai-btn" aria-pressed="false">let ai play</button>
+          <button type="button" class="btn btn-speed" id="speed-btn" aria-pressed="false">speed: normal</button>
           <button type="button" class="btn btn-new" id="new-game-btn">new game</button>
         </div>
 
@@ -118,7 +120,7 @@
           <span class="status-text" id="status-text"></span>
           <button type="button" class="status-close" id="status-close" aria-label="dismiss notice">&times;</button>
         </div>
-      </div>
+      </aside>
 
     </main>
 
@@ -143,43 +145,64 @@
       </div>
 
       <div class="modal-tab-content active" id="tab-benchmark" role="tabpanel" aria-labelledby="tab-btn-benchmark" aria-hidden="false">
-        <h2>personal benchmark: 144,868</h2>
-        <p>i reached the 8,192 tile in 4,913 moves with a final score of 144,868. playing past 8k by hand requires thousands of consistent moves without a mistake, so i wanted to build an ai system that could play at this level and reach 16,384 and 32,768.</p>
+        <div class="benchmark-layout">
+          <div class="benchmark-story">
+            <div class="bench-block">
+              <span class="bench-kicker">human record</span>
+              <h2 class="bench-stat">144,868</h2>
+              <p>reaching the 8,192 tile by hand took 4,913 moves without an error. version 4 was engineered to break past that human ceiling toward 16,384 and 32,768.</p>
+            </div>
 
-        <div class="score-card-images">
-          <figure>
-            <img src="high-score-1.webp" alt="first 8,192 tile achieved in 4913 moves" width="1080" height="2340">
-            <figcaption>first 8,192 tile (4,913 moves)</figcaption>
-          </figure>
-          <figure>
-            <img src="high-score-2.webp" alt="high score 144,868 points" width="1080" height="2340">
-            <figcaption>high score: 144,868 points</figcaption>
-          </figure>
+            <div class="bench-block bench-v4">
+              <span class="bench-kicker bench-kicker-accent">version 4 (100 benchmark games)</span>
+              <div class="bench-stat bench-stat-accent">361,092</div>
+              <div class="bench-metrics">
+                <div><span class="bench-metric-val">16,384</span><span class="bench-metric-lbl">peak tile</span></div>
+                <div><span class="bench-metric-val">61%</span><span class="bench-metric-lbl">8k+ rate</span></div>
+                <div><span class="bench-metric-val">128,849</span><span class="bench-metric-lbl">avg score</span></div>
+              </div>
+              <p class="modal-footnote">its 128-bit engine scales up to 65,536+.</p>
+            </div>
+          </div>
+
+          <div class="score-card-images">
+            <figure>
+              <img src="high-score-1.webp" alt="first 8,192 tile achieved in 4913 moves" width="1080" height="2340">
+              <figcaption>first 8,192 tile (4,913 moves)</figcaption>
+            </figure>
+            <figure>
+              <img src="high-score-2.webp" alt="high score 144,868 points" width="1080" height="2340">
+              <figcaption>high score: 144,868 points</figcaption>
+            </figure>
+          </div>
         </div>
-
-        <p>benchmark surpassed: <strong>version 4 peaked at 361,092 points</strong> with a <strong>16,384 tile</strong> across 100 benchmark games (61% 8k+ rate, 128,849 avg score) -- supporting up to 65,536+ in its 128-bit engine.</p>
       </div>
 
       <div class="modal-tab-content" id="tab-technical" role="tabpanel" aria-labelledby="tab-btn-technical" aria-hidden="true">
-        <h2>technical notes</h2>
+        <div class="tech-grid">
+          <section class="tech-col">
+            <h3>engine evolution</h3>
+            <ul class="spec-list">
+              <li><strong>v1 tensorflow.js</strong><span>~5,000 ms/move from tensor allocation overhead, bottlenecking search depth.</span></li>
+              <li><strong>v2 pure js matrix</strong><span>&lt;0.03 ms forward pass (12-25 ms/move), 2,098 avg score (max 512) as mse lost spatial topology.</span></li>
+              <li><strong>v3 32-tuple td</strong><span>trained via temporal difference over 100,000 self-play games (~5.6 ms/move, 90% 2,048+, 73,128 peak).</span></li>
+              <li><strong>v4 compiled wasm</strong><span>c11 128-bit bitboard expectimax reaching 361,092 peak score and 16,384 benchmark tiles (~23.7 ms avg latency).</span></li>
+            </ul>
+          </section>
 
-        <h3>engine evolution</h3>
-        <p><strong>version 1:</strong> expectimax lookahead backed by a tensorflow.js neural network board evaluator. in-browser inference took ~5,000ms+ per move due to tensor allocation overhead, bottlenecking search tree depth.</p>
-        <p><strong>version 2:</strong> replaced tensorflow.js with a pure javascript matrix engine (&lt;0.03ms forward pass, 12-25ms/move). performance dropped to 2,098 avg score (max 512 tile, modal 128) -- scalar mse regression lost spatial board topology, and depth 2-3 lookahead fell into tactical traps.</p>
-        <p><strong>version 3:</strong> 32-symmetric n-tuple network trained via temporal difference learning (td) across 100,000 self-play games on kaggle, reaching 90% 2,048+ and 73,128 peak score (~5.6ms/move).</p>
-        <p><strong>version 4 (current):</strong> <strong>compiled webassembly 128-bit bitboard expectimax</strong> with 16-bit monotonic score maps, hard perimeter anchor invariants, and 64-bit zobrist transposition caching -- evaluating millions of leaf nodes/sec to reach 16,384 tiles in benchmarks (361,092 peak score; 8-bit cells scale to 65,536+).</p>
+          <section class="tech-col">
+            <h3>architecture</h3>
+            <ul class="spec-list">
+              <li><strong>128-bit bitboard</strong><span>8-bit cell exponents scale past 65,536+ alongside 16-bit row lookup tables up to 32,768.</span></li>
+              <li><strong>16-bit monotonic score map</strong><span>65,536-entry row/column evaluator rewarding smooth gradients, merges, and corner anchors with a 12x break penalty.</span></li>
+              <li><strong>4-corner symmetry rotation</strong><span>hard perimeter anchor invariants lock the max tile across all four corner orientations.</span></li>
+              <li><strong>depth 5-6 expectimax + zobrist</strong><span>0.0001 chance pruning, 131,072-entry 64-bit transposition table, and normalized directional telemetry.</span></li>
+            </ul>
 
-        <ul class="modal-list">
-          <li><strong>compiled webassembly (c)</strong>: 128-bit bitboard engine executing millions of leaf evaluations per second in-browser (16-bit row lookup tables up to 32,768, 8-bit fallback for 65,536+).</li>
-          <li><strong>16-bit monotonic score maps</strong>: 65,536-entry precomputed row evaluation table (transposed for columns) rewarding monotonic gradients, merge pairs, and corner anchors with a 12x break penalty.</li>
-          <li><strong>hard perimeter anchor invariants</strong>: topological protection locking the highest tile to its established corner anchor via 4-corner symmetry rotation.</li>
-          <li><strong>64-bit zobrist transposition table</strong>: 131,072-entry cache avoiding redundant search tree exploration.</li>
-          <li><strong>depth 5-6 expectimax</strong>: deep forward lookahead (depth 3-4 in javascript fallback) with selective chance pruning (0.0001 cutoff, ~23.7ms avg latency across 100 full games).</li>
-          <li><strong>real-time decision telemetry</strong>: live move latency and largest-remainder normalized softmax probability distribution across valid directions.</li>
-        </ul>
-
-        <h3>built with</h3>
-        <p>webassembly (c), vanilla javascript, html5/css3.</p>
+            <h3>built with</h3>
+            <p class="spec-footnote">webassembly (c), vanilla javascript, html5, css3.</p>
+          </section>
+        </div>
       </div>
 
     </div>

@@ -36,9 +36,7 @@ typedef struct {
 
 // row slide tables (65,536 entries each; output is 4-byte unpacked row supporting 32768+32768 -> 65536)
 static uint32_t row_left_u32_table[65536];
-static double row_score_table[65536];
 static uint32_t row_right_u32_table[65536];
-static double row_right_score_table[65536];
 
 // monotonic score map table (65,536 entries for rows <= 32,768)
 static double score_map_desc[65536];
@@ -98,7 +96,7 @@ static inline uint32_t unpack_row16(uint16_t r) {
            (((uint32_t)(r & 0xF000U)) << 12);
 }
 
-static inline uint32_t compute_slide_left_u32(uint32_t row, double *out_score) {
+static inline uint32_t compute_slide_left_u32(uint32_t row) {
     int tiles[4];
     int num_tiles = 0;
     for (int i = 0; i < 4; i++) {
@@ -110,47 +108,35 @@ static inline uint32_t compute_slide_left_u32(uint32_t row, double *out_score) {
 
     int merged[4] = {0, 0, 0, 0};
     int m_idx = 0;
-    double score = 0.0;
     for (int i = 0; i < num_tiles; i++) {
         if (i + 1 < num_tiles && tiles[i] == tiles[i + 1]) {
             int new_exp = tiles[i] + 1;
             if (new_exp > 255) new_exp = 255;
             merged[m_idx++] = new_exp;
-            if (new_exp < 53) {
-                score += (double)(1ULL << new_exp);
-            }
             i++;
         } else {
             merged[m_idx++] = tiles[i];
         }
     }
 
-    *out_score = score;
     return (uint32_t)merged[0] |
            ((uint32_t)merged[1] << 8) |
            ((uint32_t)merged[2] << 16) |
            ((uint32_t)merged[3] << 24);
 }
 
-static inline uint32_t slide_left_row(uint32_t row, double *out_score) {
+static inline uint32_t slide_left_row(uint32_t row) {
     if ((row & 0xF0F0F0F0U) == 0U) {
-        uint32_t idx = pack_row16(row);
-        *out_score = row_score_table[idx];
-        return row_left_u32_table[idx];
+        return row_left_u32_table[pack_row16(row)];
     }
-    return compute_slide_left_u32(row, out_score);
+    return compute_slide_left_u32(row);
 }
 
-static inline uint32_t slide_right_row(uint32_t row, double *out_score) {
+static inline uint32_t slide_right_row(uint32_t row) {
     if ((row & 0xF0F0F0F0U) == 0U) {
-        uint32_t idx = pack_row16(row);
-        *out_score = row_right_score_table[idx];
-        return row_right_u32_table[idx];
+        return row_right_u32_table[pack_row16(row)];
     }
-    double sc = 0.0;
-    uint32_t rev = reverse_row_u32(row);
-    uint32_t slid = compute_slide_left_u32(rev, &sc);
-    *out_score = sc;
+    uint32_t slid = compute_slide_left_u32(reverse_row_u32(row));
     return reverse_row_u32(slid);
 }
 
@@ -172,17 +158,16 @@ static inline board_t transpose(board_t b) {
     return out;
 }
 
-static inline int move_left(board_t b, board_t *out_b, double *out_score) {
+static inline int move_left(board_t b, board_t *out_b) {
     uint32_t r0 = (uint32_t)(b.lo & 0xFFFFFFFFULL);
     uint32_t r1 = (uint32_t)(b.lo >> 32);
     uint32_t r2 = (uint32_t)(b.hi & 0xFFFFFFFFULL);
     uint32_t r3 = (uint32_t)(b.hi >> 32);
 
-    double s0, s1, s2, s3;
-    uint32_t nr0 = slide_left_row(r0, &s0);
-    uint32_t nr1 = slide_left_row(r1, &s1);
-    uint32_t nr2 = slide_left_row(r2, &s2);
-    uint32_t nr3 = slide_left_row(r3, &s3);
+    uint32_t nr0 = slide_left_row(r0);
+    uint32_t nr1 = slide_left_row(r1);
+    uint32_t nr2 = slide_left_row(r2);
+    uint32_t nr3 = slide_left_row(r3);
 
     uint64_t nlo = (uint64_t)nr0 | ((uint64_t)nr1 << 32);
     uint64_t nhi = (uint64_t)nr2 | ((uint64_t)nr3 << 32);
@@ -190,21 +175,19 @@ static inline int move_left(board_t b, board_t *out_b, double *out_score) {
 
     out_b->lo = nlo;
     out_b->hi = nhi;
-    *out_score = s0 + s1 + s2 + s3;
     return 1;
 }
 
-static inline int move_right(board_t b, board_t *out_b, double *out_score) {
+static inline int move_right(board_t b, board_t *out_b) {
     uint32_t r0 = (uint32_t)(b.lo & 0xFFFFFFFFULL);
     uint32_t r1 = (uint32_t)(b.lo >> 32);
     uint32_t r2 = (uint32_t)(b.hi & 0xFFFFFFFFULL);
     uint32_t r3 = (uint32_t)(b.hi >> 32);
 
-    double s0, s1, s2, s3;
-    uint32_t nr0 = slide_right_row(r0, &s0);
-    uint32_t nr1 = slide_right_row(r1, &s1);
-    uint32_t nr2 = slide_right_row(r2, &s2);
-    uint32_t nr3 = slide_right_row(r3, &s3);
+    uint32_t nr0 = slide_right_row(r0);
+    uint32_t nr1 = slide_right_row(r1);
+    uint32_t nr2 = slide_right_row(r2);
+    uint32_t nr3 = slide_right_row(r3);
 
     uint64_t nlo = (uint64_t)nr0 | ((uint64_t)nr1 << 32);
     uint64_t nhi = (uint64_t)nr2 | ((uint64_t)nr3 << 32);
@@ -212,26 +195,25 @@ static inline int move_right(board_t b, board_t *out_b, double *out_score) {
 
     out_b->lo = nlo;
     out_b->hi = nhi;
-    *out_score = s0 + s1 + s2 + s3;
     return 1;
 }
 
 // execute move: 0=up, 1=right, 2=down, 3=left
-static inline int execute_move(board_t b, int dir, board_t *out_b, double *out_score) {
+static inline int execute_move(board_t b, int dir, board_t *out_b) {
     if (dir == 3) {
-        return move_left(b, out_b, out_score);
+        return move_left(b, out_b);
     } else if (dir == 1) {
-        return move_right(b, out_b, out_score);
+        return move_right(b, out_b);
     } else if (dir == 0) {
         board_t tb = transpose(b);
         board_t ntb;
-        if (!move_left(tb, &ntb, out_score)) return 0;
+        if (!move_left(tb, &ntb)) return 0;
         *out_b = transpose(ntb);
         return 1;
     } else if (dir == 2) {
         board_t tb = transpose(b);
         board_t ntb;
-        if (!move_right(tb, &ntb, out_score)) return 0;
+        if (!move_right(tb, &ntb)) return 0;
         *out_b = transpose(ntb);
         return 1;
     }
@@ -345,8 +327,7 @@ static inline double eval_row(uint32_t row) {
     return compute_eval_row_u32(row);
 }
 
-static inline double evaluate_board_bb(board_t b) {
-    board_t tb = transpose(b);
+static inline double evaluate_board_with_tb(board_t b, board_t tb) {
     uint32_t r0 = (uint32_t)(b.lo & 0xFFFFFFFFULL);
     uint32_t r1 = (uint32_t)(b.lo >> 32);
     uint32_t r2 = (uint32_t)(b.hi & 0xFFFFFFFFULL);
@@ -361,29 +342,21 @@ static inline double evaluate_board_bb(board_t b) {
            eval_row(c0) + eval_row(c1) + eval_row(c2) + eval_row(c3);
 }
 
-static inline int has_row_zero_or_pair(uint32_t row) {
-    int c0 = (int)(row & 0xFFU);
-    int c1 = (int)((row >> 8) & 0xFFU);
-    int c2 = (int)((row >> 16) & 0xFFU);
-    int c3 = (int)((row >> 24) & 0xFFU);
-    if (c0 == 0 || c1 == 0 || c2 == 0 || c3 == 0) return 1;
-    if (c0 == c1 || c1 == c2 || c2 == c3) return 1;
-    return 0;
+static inline double evaluate_board_bb(board_t b) {
+    return evaluate_board_with_tb(b, transpose(b));
 }
 
-static inline int is_game_over_bb(board_t b) {
-    if (has_row_zero_or_pair((uint32_t)(b.lo & 0xFFFFFFFFULL))) return 0;
-    if (has_row_zero_or_pair((uint32_t)(b.lo >> 32))) return 0;
-    if (has_row_zero_or_pair((uint32_t)(b.hi & 0xFFFFFFFFULL))) return 0;
-    if (has_row_zero_or_pair((uint32_t)(b.hi >> 32))) return 0;
+// swar test: returns non-zero if any 8-bit lane in x equals zero
+static inline int has_zero_byte(uint64_t x) {
+    return (((x - 0x0101010101010101ULL) & ~x) & 0x8080808080808080ULL) != 0ULL;
+}
 
-    board_t tb = transpose(b);
-    if (has_row_zero_or_pair((uint32_t)(tb.lo & 0xFFFFFFFFULL))) return 0;
-    if (has_row_zero_or_pair((uint32_t)(tb.lo >> 32))) return 0;
-    if (has_row_zero_or_pair((uint32_t)(tb.hi & 0xFFFFFFFFULL))) return 0;
-    if (has_row_zero_or_pair((uint32_t)(tb.hi >> 32))) return 0;
-
-    return 1;
+static inline int has_row_pair(uint32_t row) {
+    uint32_t c0 = row & 0xFFU;
+    uint32_t c1 = (row >> 8) & 0xFFU;
+    uint32_t c2 = (row >> 16) & 0xFFU;
+    uint32_t c3 = row >> 24;
+    return c0 == c1 || c1 == c2 || c2 == c3;
 }
 
 static int is_initialized = 0;
@@ -391,20 +364,41 @@ static int is_initialized = 0;
 static double expectimax_chance(board_t b, int depth, double prob);
 
 static double expectimax_max(board_t b, int depth, double prob) {
-    if (is_game_over_bb(b)) {
+    int is_over = 0;
+    int have_tb = 0;
+    board_t tb = {0ULL, 0ULL};
+
+    if (!has_zero_byte(b.lo) && !has_zero_byte(b.hi)) {
+        if (!has_row_pair((uint32_t)(b.lo & 0xFFFFFFFFULL)) &&
+            !has_row_pair((uint32_t)(b.lo >> 32)) &&
+            !has_row_pair((uint32_t)(b.hi & 0xFFFFFFFFULL)) &&
+            !has_row_pair((uint32_t)(b.hi >> 32))) {
+            tb = transpose(b);
+            have_tb = 1;
+            if (!has_row_pair((uint32_t)(tb.lo & 0xFFFFFFFFULL)) &&
+                !has_row_pair((uint32_t)(tb.lo >> 32)) &&
+                !has_row_pair((uint32_t)(tb.hi & 0xFFFFFFFFULL)) &&
+                !has_row_pair((uint32_t)(tb.hi >> 32))) {
+                is_over = 1;
+            }
+        }
+    }
+
+    if (is_over) {
         nodes_evaluated++;
-        return evaluate_board_bb(b) - GAME_OVER_PENALTY;
+        double ev = have_tb ? evaluate_board_with_tb(b, tb) : evaluate_board_bb(b);
+        return ev - GAME_OVER_PENALTY;
     }
     if (depth <= 0) {
         nodes_evaluated++;
-        return evaluate_board_bb(b);
+        return have_tb ? evaluate_board_with_tb(b, tb) : evaluate_board_bb(b);
     }
 
     uint64_t hash = compute_zobrist_hash_bb(b);
     uint32_t tt_idx = (uint32_t)(hash & TT_MASK);
     tt_entry_t *entry = &transposition_table[tt_idx];
 
-    if (entry->key == hash && entry->depth >= depth &&
+    if (entry->age != 0 && entry->key == hash && entry->depth >= depth &&
         (double)entry->prob >= prob * (1.0 - 1e-6)) {
         tt_hits_count++;
         return entry->value;
@@ -417,8 +411,7 @@ static double expectimax_max(board_t b, int depth, double prob) {
     for (int i = 0; i < 4; i++) {
         int dir = search_dirs[i];
         board_t next_b;
-        double move_score = 0.0;
-        if (!execute_move(b, dir, &next_b, &move_score)) continue;
+        if (!execute_move(b, dir, &next_b)) continue;
 
         has_valid_move = 1;
         double penalty = check_anchor_violation_bb(b, next_b) ? -ANCHOR_PENALTY : 0.0;
@@ -426,9 +419,9 @@ static double expectimax_max(board_t b, int depth, double prob) {
         if (val > best) best = val;
     }
 
-    double final_val = has_valid_move ? best : (evaluate_board_bb(b) - GAME_OVER_PENALTY);
+    double final_val = has_valid_move ? best : ((have_tb ? evaluate_board_with_tb(b, tb) : evaluate_board_bb(b)) - GAME_OVER_PENALTY);
 
-    if (entry->key == hash) {
+    if (entry->age != 0 && entry->key == hash) {
         if (depth > entry->depth || (depth == entry->depth && prob > (double)entry->prob)) {
             entry->depth = (int8_t)depth;
             entry->value = final_val;
@@ -455,9 +448,14 @@ static double expectimax_chance(board_t b, int depth, double prob) {
         return evaluate_board_bb(b);
     }
 
+    double cell_prob = prob / (double)empty_count;
+    if (cell_prob * 0.9 < PROB_THRESHOLD) {
+        nodes_evaluated++;
+        return evaluate_board_bb(b);
+    }
+
     double avg = 0.0;
     double weight_sum = 0.0;
-    double cell_prob = prob / (double)empty_count;
 
     for (int i = 0; i < empty_count; i++) {
         int cell = empty_indices[i];
@@ -523,13 +521,6 @@ static inline board_t read_shared_board(void) {
 
 int wasm_init(void);
 
-static inline uint32_t rev_bytes32(uint32_t r) {
-    return ((r & 0x000000FFU) << 24) |
-           ((r & 0x0000FF00U) << 8)  |
-           ((r & 0x00FF0000U) >> 8)  |
-           ((r & 0xFF000000U) >> 24);
-}
-
 // map corner (0=tl, 1=tr, 2=bl, 3=br) into canonical top-left [0][0] frame
 static inline board_t orient_board_bb(board_t b, int corner) {
     if (corner == 0) return b;
@@ -539,14 +530,14 @@ static inline board_t orient_board_bb(board_t b, int corner) {
     uint32_t r3 = (uint32_t)(b.hi >> 32);
     board_t out;
     if (corner == 1) {
-        out.lo = (uint64_t)rev_bytes32(r0) | ((uint64_t)rev_bytes32(r1) << 32);
-        out.hi = (uint64_t)rev_bytes32(r2) | ((uint64_t)rev_bytes32(r3) << 32);
+        out.lo = (uint64_t)reverse_row_u32(r0) | ((uint64_t)reverse_row_u32(r1) << 32);
+        out.hi = (uint64_t)reverse_row_u32(r2) | ((uint64_t)reverse_row_u32(r3) << 32);
     } else if (corner == 2) {
         out.lo = (uint64_t)r3 | ((uint64_t)r2 << 32);
         out.hi = (uint64_t)r1 | ((uint64_t)r0 << 32);
     } else {
-        out.lo = (uint64_t)rev_bytes32(r3) | ((uint64_t)rev_bytes32(r2) << 32);
-        out.hi = (uint64_t)rev_bytes32(r1) | ((uint64_t)rev_bytes32(r0) << 32);
+        out.lo = (uint64_t)reverse_row_u32(r3) | ((uint64_t)reverse_row_u32(r2) << 32);
+        out.hi = (uint64_t)reverse_row_u32(r1) | ((uint64_t)reverse_row_u32(r0) << 32);
     }
     return out;
 }
@@ -586,10 +577,12 @@ static int search_internal(board_t board, int depth) {
     if (!is_initialized) {
         wasm_init();
     }
+    if (depth < 0) depth = 0;
+    if (depth > 64) depth = 64;
 
     nodes_evaluated = 0;
     tt_hits_count = 0;
-    current_search_age = (uint8_t)((current_search_age + 1) & 0xFF);
+    current_search_age = (current_search_age == 255) ? 1 : (uint8_t)(current_search_age + 1);
 
     static const int corner_dir_map[4][4] = {
         {0, 1, 2, 3},
@@ -608,8 +601,7 @@ static int search_internal(board_t board, int depth) {
         int canon_dir = search_dirs[i];
         int orig_dir = corner_dir_map[corner][canon_dir];
         board_t next_b;
-        double move_score = 0.0;
-        if (!execute_move(canon_board, canon_dir, &next_b, &move_score)) {
+        if (!execute_move(canon_board, canon_dir, &next_b)) {
             last_dir_valid[orig_dir] = 0;
             last_dir_values[orig_dir] = -1e30;
             continue;
@@ -636,16 +628,12 @@ int wasm_init(void) {
     for (uint32_t row = 0; row < 65536; row++) {
         uint32_t u32_row = unpack_row16((uint16_t)row);
         score_map_desc[row] = compute_eval_row_u32(u32_row);
-
-        double score = 0.0;
-        row_left_u32_table[row] = compute_slide_left_u32(u32_row, &score);
-        row_score_table[row] = score;
+        row_left_u32_table[row] = compute_slide_left_u32(u32_row);
     }
 
     for (uint32_t row = 0; row < 65536; row++) {
         uint16_t rev = reverse_row16((uint16_t)row);
         row_right_u32_table[row] = reverse_row_u32(row_left_u32_table[rev]);
-        row_right_score_table[row] = row_score_table[rev];
     }
 
     prng_seed = 0x853c49e6748fea9bULL;
