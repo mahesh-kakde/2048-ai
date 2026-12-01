@@ -29,11 +29,16 @@ test('404 page uses root-relative stylesheet and home navigation routes', () => 
   assert.equal(/href="style\.css"/.test(html), false);
 });
 
-test('vercel.json enforces hashed wasm immutability and strict CSP without unsafe directives', () => {
+test('vercel.json enforces hashed asset immutability and strict CSP without unsafe directives', () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
   const hashedPath = '/' + getWasmBinaryPath();
 
   assert.equal(resolveVercelHeaders(cfg, hashedPath)['Cache-Control'], 'public, max-age=31536000, immutable');
+  assert.equal(resolveVercelHeaders(cfg, '/style.a1b2c3d4.css')['Cache-Control'], 'public, max-age=31536000, immutable');
+  assert.equal(resolveVercelHeaders(cfg, '/high-score-1.a1b2c3d4.webp')['Cache-Control'], 'public, max-age=31536000, immutable');
+  assert.equal(resolveVercelHeaders(cfg, '/js/ai.a1b2c3d4.js')['Cache-Control'], 'public, max-age=31536000, immutable');
+  assert.equal(resolveVercelHeaders(cfg, '/style.css')['Cache-Control'], undefined);
+  assert.equal(resolveVercelHeaders(cfg, '/js/ai.js')['Cache-Control'], undefined);
   assert.equal(resolveVercelHeaders(cfg, '/wasm/engine.wasm')['Cache-Control'], 'public, max-age=0, must-revalidate');
   assert.equal(resolveVercelHeaders(cfg, '/wasm/engine.c')['Cache-Control'], 'public, max-age=0, must-revalidate');
 
@@ -140,19 +145,35 @@ test('dist build strictly includes runtime assets and excludes notebooks, c sour
       return files;
     };
     const actual = listRel(tmpOut).sort();
-    const expected = [
-      '404.html',
-      'high-score-1.webp',
-      'high-score-2.webp',
-      'index.html',
-      'js/ai.js',
-      'js/game.js',
-      'js/main.js',
-      'js/ui.js',
-      'style.css',
-      getWasmBinaryPath()
-    ].sort();
-    assert.deepEqual(actual, expected);
+    const expectedPatterns = [
+      /^404\.html$/,
+      /^high-score-1\.[0-9a-f]{8}\.webp$/,
+      /^high-score-2\.[0-9a-f]{8}\.webp$/,
+      /^index\.html$/,
+      /^js\/ai\.[0-9a-f]{8}\.js$/,
+      /^js\/game\.[0-9a-f]{8}\.js$/,
+      /^js\/main\.[0-9a-f]{8}\.js$/,
+      /^js\/ui\.[0-9a-f]{8}\.js$/,
+      /^style\.[0-9a-f]{8}\.css$/,
+      new RegExp('^' + getWasmBinaryPath().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$')
+    ];
+    assert.equal(actual.length, expectedPatterns.length);
+    for (const pat of expectedPatterns) {
+      assert.ok(actual.some(f => pat.test(f)), `missing hashed runtime asset matching ${pat}`);
+    }
+
+    const builtHtml = fs.readFileSync(path.join(tmpOut, 'index.html'), 'utf8');
+    const built404 = fs.readFileSync(path.join(tmpOut, '404.html'), 'utf8');
+    const hashedCss = actual.find(f => /^style\.[0-9a-f]{8}\.css$/.test(f));
+    const hashedAi = actual.find(f => /^js\/ai\.[0-9a-f]{8}\.js$/.test(f));
+    assert.ok(builtHtml.includes(`href="${hashedCss}"`));
+    assert.ok(builtHtml.includes(`src="${hashedAi}"`));
+    assert.ok(built404.includes(`href="/${hashedCss}"`));
+    assert.equal(/href="style\.css"/.test(builtHtml), false);
+    assert.equal(/href="\/style\.css"/.test(built404), false);
+
+    const builtAiCode = fs.readFileSync(path.join(tmpOut, hashedAi), 'utf8');
+    assert.ok(builtAiCode.includes('const EMBEDDED_WASM_B64 = "";'));
     assert.equal(fs.existsSync(path.join(tmpOut, 'wasm', 'engine.c')), false);
     assert.equal(fs.existsSync(path.join(tmpOut, 'package.json')), false);
     assert.equal(fs.existsSync(path.join(tmpOut, 'tests')), false);

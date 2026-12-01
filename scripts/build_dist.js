@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -12,39 +13,95 @@ function getHashedWasmPath(rootDir = ROOT) {
   return match[1];
 }
 
-function copyRelFile(srcRoot, outDir, relPath) {
-  const src = path.join(srcRoot, relPath);
-  if (!fs.existsSync(src)) {
-    throw new Error(`missing required runtime file: ${relPath}`);
-  }
-  const dest = path.join(outDir, relPath);
-  fs.mkdirSync(path.dirname(dest), { recursive: true });
-  fs.copyFileSync(src, dest);
+function hashBuffer(buf) {
+  return crypto.createHash('sha256').update(buf).digest('hex').slice(0, 8);
 }
 
-// build clean static dist directory containing strictly runtime assets
+function toHashedRelPath(relPath, buf) {
+  const parsed = path.posix.parse(relPath);
+  const hashedName = `${parsed.name}.${hashBuffer(buf)}${parsed.ext}`;
+  return parsed.dir ? `${parsed.dir}/${hashedName}` : hashedName;
+}
+
+function stripEmbeddedWasm(aiSource) {
+  const updated = aiSource.replace(
+    /const EMBEDDED_WASM_B64 = "[^"]*";/,
+    'const EMBEDDED_WASM_B64 = "";'
+  );
+  if (updated === aiSource) {
+    throw new Error('EMBEDDED_WASM_B64 constant missing in js/ai.js');
+  }
+  return updated;
+}
+
+function writeOutFile(outDir, relPath, content) {
+  const dest = path.join(outDir, relPath);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.writeFileSync(dest, content);
+}
+
+function rewriteHtmlAssetRefs(html, assetMap) {
+  let out = html;
+  for (const [origRel, hashedRel] of Object.entries(assetMap)) {
+    const escaped = origRel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(`((?:href|src)="\\/?)${escaped}(")`, 'g');
+    out = out.replace(pattern, `$1${hashedRel}$2`);
+  }
+  return out;
+}
+
+// build clean static dist directory containing strictly runtime assets with content-hashed filenames
 function buildDist(outDir = path.join(ROOT, 'dist'), rootDir = ROOT) {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
 
-  const requiredFiles = [
-    'index.html',
-    '404.html',
+  const wasmRel = getHashedWasmPath(rootDir);
+  const wasmSrc = path.join(rootDir, wasmRel);
+  if (!fs.existsSync(wasmSrc)) {
+    throw new Error(`missing required runtime file: ${wasmRel}`);
+  }
+  writeOutFile(outDir, wasmRel, fs.readFileSync(wasmSrc));
+
+  const hashableAssets = [
     'style.css',
     'high-score-1.webp',
     'high-score-2.webp',
     'js/game.js',
     'js/ui.js',
     'js/ai.js',
-    'js/main.js',
-    getHashedWasmPath(rootDir)
+    'js/main.js'
   ];
 
-  for (const rel of requiredFiles) {
-    copyRelFile(rootDir, outDir, rel);
+  const assetMap = {};
+  const copiedFiles = [wasmRel];
+
+  for (const rel of hashableAssets) {
+    const src = path.join(rootDir, rel);
+    if (!fs.existsSync(src)) {
+      throw new Error(`missing required runtime file: ${rel}`);
+    }
+    let content = fs.readFileSync(src);
+    if (rel === 'js/ai.js') {
+      // production serves wasm via fetch(); keep embedded base64 only in source for local file:// use
+      content = Buffer.from(stripEmbeddedWasm(content.toString('utf8')), 'utf8');
+    }
+    const hashedRel = toHashedRelPath(rel, content);
+    assetMap[rel] = hashedRel;
+    writeOutFile(outDir, hashedRel, content);
+    copiedFiles.push(hashedRel);
   }
 
-  return requiredFiles;
+  for (const htmlRel of ['index.html', '404.html']) {
+    const src = path.join(rootDir, htmlRel);
+    if (!fs.existsSync(src)) {
+      throw new Error(`missing required runtime file: ${htmlRel}`);
+    }
+    const rewritten = rewriteHtmlAssetRefs(fs.readFileSync(src, 'utf8'), assetMap);
+    writeOutFile(outDir, htmlRel, rewritten);
+    copiedFiles.push(htmlRel);
+  }
+
+  return copiedFiles;
 }
 
 if (require.main === module) {
@@ -52,4 +109,4 @@ if (require.main === module) {
   console.log(`built dist/ with ${copied.length} runtime files`);
 }
 
-module.exports = { buildDist, getHashedWasmPath };
+module.exports = { buildDist, getHashedWasmPath, stripEmbeddedWasm };
