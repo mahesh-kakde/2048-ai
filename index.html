@@ -150,18 +150,18 @@
             <div class="bench-block">
               <span class="bench-kicker">human record</span>
               <h2 class="bench-stat">144,868</h2>
-              <p>reaching the 8,192 tile by hand took 4,913 moves without an error. version 4 was engineered to break past that human ceiling toward 16,384 and 32,768.</p>
+              <p>reaching the 8,192 tile by hand took 4,913 moves without an error. version 4 was engineered to break past that human ceiling toward 16,384 and beyond.</p>
             </div>
 
             <div class="bench-block bench-v4">
-              <span class="bench-kicker bench-kicker-accent">version 4 (100 benchmark games)</span>
-              <div class="bench-stat bench-stat-accent">361,092</div>
+              <span class="bench-kicker bench-kicker-accent">v4.1.0 (100 benchmark games)</span>
+              <div class="bench-stat bench-stat-accent">383,356</div>
               <div class="bench-metrics">
                 <div><span class="bench-metric-val">16,384</span><span class="bench-metric-lbl">peak tile</span></div>
-                <div><span class="bench-metric-val">61%</span><span class="bench-metric-lbl">8k+ rate</span></div>
-                <div><span class="bench-metric-val">128,849</span><span class="bench-metric-lbl">avg score</span></div>
+                <div><span class="bench-metric-val">95%</span><span class="bench-metric-lbl">8k+ rate</span></div>
+                <div><span class="bench-metric-val">217,256</span><span class="bench-metric-lbl">avg score</span></div>
               </div>
-              <p class="modal-footnote">its 128-bit engine scales up to 65,536+.</p>
+              <p class="modal-footnote">43% reached 16,384; 128-bit engine scales past 65,536+.</p>
             </div>
           </div>
 
@@ -186,21 +186,21 @@
               <li><strong>v1 tensorflow.js</strong><span>~5,000 ms/move from tensor allocation overhead, bottlenecking search depth.</span></li>
               <li><strong>v2 pure js matrix</strong><span>&lt;0.03 ms forward pass (12-25 ms/move), 2,098 avg score (max 512) as mse lost spatial topology.</span></li>
               <li><strong>v3 32-tuple td</strong><span>trained via temporal difference over 100,000 self-play games (~5.6 ms/move, 90% 2,048+, 73,128 peak).</span></li>
-              <li><strong>v4 compiled wasm</strong><span>c11 128-bit bitboard expectimax reaching 361,092 peak score and 16,384 benchmark tiles (~23.7 ms avg latency).</span></li>
+              <li><strong>v4.1 compiled wasm</strong><span>c11 128-bit bitboard expectimax hitting 383,356 peak, 217,256 mean, and 43% 16,384 tiles (~24.6 ms single-thread latency).</span></li>
             </ul>
           </section>
 
           <section class="tech-col">
             <h3>architecture</h3>
             <ul class="spec-list">
-              <li><strong>128-bit bitboard</strong><span>8-bit cell exponents scale past 65,536+ alongside 16-bit row lookup tables up to 32,768.</span></li>
-              <li><strong>16-bit monotonic score map</strong><span>65,536-entry row/column evaluator rewarding smooth gradients, merges, and corner anchors with a 12x break penalty.</span></li>
-              <li><strong>4-corner symmetry rotation</strong><span>hard perimeter anchor invariants lock the max tile across all four corner orientations.</span></li>
-              <li><strong>depth 5-6 expectimax + zobrist</strong><span>0.0001 chance pruning, 131,072-entry 64-bit transposition table, and normalized directional telemetry.</span></li>
+              <li><strong>128-bit bitboard</strong><span>8-bit cell exponents scale past 65,536+, using 65,536-entry 16-bit slide and score tables up to 32,768.</span></li>
+              <li><strong>monotonic score map</strong><span>row/column evaluator (r * 2^r) rewarding smooth gradients and merge pairs with a 12x break penalty.</span></li>
+              <li><strong>4-corner symmetry rotation</strong><span>rotates the dominant corner (&gt;= 64, equal to board max) to origin and penalizes moves (-1e10) that vacate it.</span></li>
+              <li><strong>depth 5-6 worker expectimax</strong><span>runs off-thread with lookahead prefetch, 131,072-entry zobrist cache (ages 1-255), 0.0001 chance pruning, -2e8 loss penalty, and js depth 3-4 fallback.</span></li>
             </ul>
 
             <h3>built with</h3>
-            <p class="spec-footnote">webassembly (c), vanilla javascript, html5, css3.</p>
+            <p class="spec-footnote">c11 webassembly (zig 0.17.1), web workers, vanilla javascript, html5, css3.</p>
           </section>
         </div>
       </div>

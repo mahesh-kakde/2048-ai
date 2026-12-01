@@ -81,38 +81,37 @@ symmetric n-tuple network with td reinforcement learning and expectimax search:
 
 ---
 
-## model v4
+## model v4 (v4.1.0)
 
-compiled webassembly bitboard expectimax with 16-bit monotonic row/column score maps:
-- architecture: 128-bit integer bitboard representation (two 64-bit integers, 8 bits per cell exponent supporting 65,536+ tiles), 16-bit precomputed slide and score map lookup tables fast path (65,536 entries each for tiles <= 32,768, 8-bit fallback above)
-- evaluation function: positional 16-bit monotonic score maps combining exponential tile scores (r << r), monotonic ordering gradients with 12x break penalties, and merge pair bonuses
-- invariants: hard perimeter anchor protection locking highest tiles to their established corner anchor via 4-corner symmetry rotation
-- search strategy: depth 5-6 expectimax search in wasm (depth 5 for open boards > 4 empty cells, depth 6 for tight boards <= 4 empty cells; depth 3-4 in js fallback), 64-bit zobrist transposition caching (131,072 entries), and selective chance-node pruning (threshold 0.0001)
-- continuous evaluation (100 games):
+compiled c11 webassembly 128-bit bitboard expectimax with 16-bit monotonic row/column score maps:
+- architecture: 128-bit integer bitboard representation (`two uint64_t` words, 8 bits per cell exponent supporting 65,536+ tiles), 65,536-entry 16-bit precomputed left/right slide tables and monotonic score map fast path for tiles `<= 32,768` (seamless 8-bit fallback above), compiled with `zig 0.17.1` (`-target wasm32-freestanding -O3`) to content-hashed `wasm/engine.<hash>.wasm` (13 exports) with `EMBEDDED_WASM_B64` retained only in source for local `file://` runs
+- evaluation function: positional 16-bit monotonic score maps (`score_map_desc`) combining exponential tile valuations (`r * 2^r`, capped at exponent `50`), monotonic descending ordering gradients with `12x` break penalties, and adjacent merge pair bonuses across all 4 rows and 4 transposed columns
+- invariants: 4-corner symmetry root rotation aligning the highest established corner (`>= 64` and equal to board max) to canonical origin, `-1e10` anchor-violation penalty, and `-2e8` terminal game-over loss penalty
+- search & execution: depth 5-6 expectimax search in wasm (`depth 5` for `> 4` empty cells, `depth 6` for `<= 4` empty cells; depth 3-4 in js fallback), 64-bit zobrist transposition table (`131,072` entries with `1..255` non-zero search age sentinel), 64-bit swar empty-cell fast path (`has_zero_byte`), single-transpose board evaluation reuse, and selective chance-node pruning (`0.0001` threshold with early `cell_prob * 0.9 < 0.0001` skip); runs off-thread in `js/ai_worker.js` with next-move lookahead prefetching during tile slide animations
+- continuous evaluation (100 seeded games, `seeds 1..100` against `wasm/engine.b09c83f8.wasm`):
   - games played: 100
-  - mean score: 128,849
-  - median score: 125,514
-  - max score: 361,092
-  - min score: 16,016
-  - score standard deviation: 70,440
-  - average moves per game: 5,329
-  - average move latency: 23.74ms / move
-  - max tile reached: 16,384 (13 games)
+  - mean score: 217,256
+  - median score: 177,328
+  - max score: 383,356 (14,681 moves, 16,384 tile)
+  - min score: 37,064 (1,941 moves, 2,048 tile)
+  - score standard deviation: 83,014
+  - average moves per game: 8,611
+  - average move latency: ~24.6 ms / move uncontended single-thread v8 wasm (21.53-25.58 ms measured across 24,354 moves spanning 2,048 to 16,384 games; 67.14 ms / move under 14-worker parallel cpu saturation)
+  - max tile reached: 16,384 (43 games)
   - tile distribution:
-    - 1024: 1 (1.0%)
-    - 2048: 8 (8.0%)
-    - 4096: 30 (30.0%)
-    - 8192: 48 (48.0%)
-    - 16384: 13 (13.0%)
-  - 2048+ achievement rate: 99.0% (99 out of 100 games)
-  - 4096+ achievement rate: 91.0% (91 out of 100 games)
-  - 8192+ achievement rate: 61.0% (61 out of 100 games)
-  - 16384+ achievement rate: 13.0% (13 out of 100 games)
+    - 2048: 1 (1.0%)
+    - 4096: 4 (4.0%)
+    - 8192: 52 (52.0%)
+    - 16384: 43 (43.0%)
+  - 2048+ achievement rate: 100.0% (100 out of 100 games)
+  - 4096+ achievement rate: 99.0% (99 out of 100 games)
+  - 8192+ achievement rate: 95.0% (95 out of 100 games)
+  - 16384+ achievement rate: 43.0% (43 out of 100 games)
 - developer benchmark comparison:
   - developer personal high score: 144,868 points (8,192 tile achieved in 4,913 moves)
-  - v4 peak score: 361,092 points (2.49x developer record, 16,384 tile)
-  - v4 mean score: 128,849 points (3.35x improvement over v3's 38,406 points, 61.4x over v2)
-  - 8k+ rate: 61.0% of all games reached 8,192 or 16,384 tiles
+  - v4.1 peak score: 383,356 points (2.65x developer record, 16,384 tile)
+  - v4.1 mean score: 217,256 points (5.66x improvement over v3's 38,406 points, 103.6x over v2)
+  - 8k+ rate: 95.0% of all games reached 8,192 or 16,384 tiles (43.0% reached 16,384)
 
 ---
 
@@ -124,7 +123,7 @@ compiled webassembly bitboard expectimax with 16-bit monotonic row/column score 
 | model v1 | 19,800+ | ~18,200 | 60,000+ | 4096 | 34.0% | 0.0% | 0.0% | ~5,000ms+ | tensorflow.js mlp (548k states) |
 | model v2 | 2,098 | 1,496 | 7,232 | 512 | 0.0% | 0.0% | 0.0% | ~12-25ms | pure js matrix mlp (47m states) |
 | model v3 | 38,406 | 36,436 | 73,128 | 4096 | 90.0% | 0.0% | 0.0% | ~5.6ms | 32-symmetric n-tuple (100k games) |
-| model v4 | 128,849 | 125,514 | 361,092 | 16384 | 99.0% | 61.0% | 13.0% | ~23.7ms | wasm 128-bit bitboard expectimax + 16-bit score maps |
+| model v4.1 | 217,256 | 177,328 | 383,356 | 16384 | 100.0% | 95.0% | 43.0% | ~24.6ms | wasm 128-bit bitboard expectimax + 16-bit score maps |
 
 ---
 
