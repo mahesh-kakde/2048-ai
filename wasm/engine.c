@@ -15,6 +15,7 @@ typedef unsigned long long uint64_t;
 #endif
 
 #define ANCHOR_PENALTY 10000000000.0
+#define GAME_OVER_PENALTY 200000000.0
 #define PROB_THRESHOLD 0.0001
 #define TT_SIZE 131072
 #define TT_MASK (TT_SIZE - 1)
@@ -290,11 +291,26 @@ static inline board_t spawn_tile(board_t b, int idx, int t_exp) {
     return b;
 }
 
-// checks if move vacates or reduces established top-left corner anchor
+static inline int board_max_exp_bb(board_t b) {
+    int max_e = 0;
+    uint64_t lo = b.lo;
+    uint64_t hi = b.hi;
+    for (int i = 0; i < 8; i++) {
+        int e0 = (int)(lo & 0xFFULL);
+        int e1 = (int)(hi & 0xFFULL);
+        if (e0 > max_e) max_e = e0;
+        if (e1 > max_e) max_e = e1;
+        lo >>= 8;
+        hi >>= 8;
+    }
+    return max_e;
+}
+
+// checks if move vacates or reduces an established top-left corner anchor holding the board max tile
 static inline int check_anchor_violation_bb(board_t old_b, board_t new_b) {
     int old_corner = (int)(old_b.lo & 0xFFULL);
     int new_corner = (int)(new_b.lo & 0xFFULL);
-    if (old_corner >= 6 && new_corner < old_corner) {
+    if (old_corner >= 6 && new_corner < old_corner && old_corner == board_max_exp_bb(old_b)) {
         return 1;
     }
     return 0;
@@ -375,7 +391,11 @@ static int is_initialized = 0;
 static double expectimax_chance(board_t b, int depth, double prob);
 
 static double expectimax_max(board_t b, int depth, double prob) {
-    if (depth <= 0 || is_game_over_bb(b)) {
+    if (is_game_over_bb(b)) {
+        nodes_evaluated++;
+        return evaluate_board_bb(b) - GAME_OVER_PENALTY;
+    }
+    if (depth <= 0) {
         nodes_evaluated++;
         return evaluate_board_bb(b);
     }
@@ -406,7 +426,7 @@ static double expectimax_max(board_t b, int depth, double prob) {
         if (val > best) best = val;
     }
 
-    double final_val = has_valid_move ? best : evaluate_board_bb(b);
+    double final_val = has_valid_move ? best : (evaluate_board_bb(b) - GAME_OVER_PENALTY);
 
     if (entry->key == hash) {
         if (depth > entry->depth || (depth == entry->depth && prob > (double)entry->prob)) {
@@ -542,13 +562,15 @@ static int choose_anchor_corner_bb(board_t b) {
     for (int i = 1; i < 4; i++) {
         if (corners[i] > max_c) max_c = corners[i];
     }
-    if (max_c < 6) return 0;
+    int max_board = board_max_exp_bb(b);
+    if (max_board < 6) return 0;
 
+    int target_c = (max_c == max_board) ? max_c : -1;
     int best_corner = 0;
     double best_eval = -1e30;
     int have_best = 0;
     for (int c = 0; c < 4; c++) {
-        if (corners[c] == max_c) {
+        if (target_c == -1 || corners[c] == target_c) {
             double ev = evaluate_board_bb(orient_board_bb(b, c));
             if (!have_best || ev > best_eval) {
                 best_eval = ev;

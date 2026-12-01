@@ -201,3 +201,28 @@ test('4-corner symmetry transformation gives invariant optimal moves across TL, 
   assert.ok(brStats.directional.raw[brDir] > 0, `BR 1024 best EV should be positive, got ${brStats.directional.raw[brDir]}`);
   assert.ok(brStats.directional.up < -5e9 && brStats.directional.left < -5e9, 'vacating BR corner must trigger danger penalty');
 });
+
+test('off-corner max tile is not blocked by smaller corner and terminal game-over leaves incur loss penalty', async () => {
+  const { ctx: wasmCtx } = loadAiEngine({ enableWasm: true, allowFetch: true });
+  const { ctx: jsCtx } = loadAiEngine({ enableWasm: false });
+  assert.equal(await wasmCtx.window.init_wasm(), true);
+
+  // 64 in [0][0] must not falsely anchor-lock when 2048 sits off-corner at [0][1]
+  const offCorner = [[64, 2048, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+  assert.equal(wasmCtx.window.ai_best_move(offCorner), 1);
+  assert.equal(jsCtx.window.ai_best_move(offCorner), 1);
+  const offStats = wasmCtx.window.get_last_search_stats();
+  assert.ok(offStats.directional.right > -5e9);
+  assert.ok(offStats.directional.down > -5e9);
+
+  // immediate terminal loss after spawn applies -2e8 penalty in both wasm and js without tripping -5e9 danger threshold
+  const bTerm = [[4096, 2048, 1024, 512], [256, 128, 64, 32], [4, 16, 8, 4], [2, 8, 16, 0]];
+  wasmCtx.get_search_depth_wasm = () => 1;
+  jsCtx.get_search_depth = () => 1;
+  assert.equal(wasmCtx.window.ai_best_move(bTerm), 1);
+  assert.equal(jsCtx.window.ai_best_move(bTerm), 1);
+  const wDown = wasmCtx.window.get_directional_values().down;
+  const jDown = jsCtx.window.get_directional_values().down;
+  assert.ok(wDown < -1e8 && wDown > -5e9);
+  assert.ok(Math.abs(wDown - jDown) <= 1e-3);
+});
