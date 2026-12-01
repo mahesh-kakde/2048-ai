@@ -115,8 +115,14 @@ try {
   assert.ok(engineCheck.brDir === 1 || engineCheck.brDir === 2);
   assert.ok(engineCheck.brEv > 0);
 
-  // verify single-screen non-scrollable fit and tile containment across laptop, tablet, and mobile viewports
-  for (const vp of [{ width: 1280, height: 720 }, { width: 768, height: 1024 }, { width: 375, height: 667 }]) {
+  // verify single-screen non-scrollable fit and tile containment across laptop, tablet, portrait mobile, and landscape mobile viewports
+  for (const vp of [
+    { width: 1280, height: 720 },
+    { width: 768, height: 1024 },
+    { width: 375, height: 667 },
+    { width: 844, height: 390 },
+    { width: 667, height: 375 }
+  ]) {
     await page.setViewportSize(vp);
     await page.waitForTimeout(100);
     const layoutOk = await page.evaluate(() => {
@@ -136,6 +142,22 @@ try {
     assert.equal(layoutOk.noScroll, true, `page became scrollable at ${vp.width}x${vp.height}`);
     assert.equal(layoutOk.footerVisible, true, `footer not visible in single screen at ${vp.width}x${vp.height}`);
   }
+
+  // verify active status banner on portrait mobile does not clip footer or trigger page scroll
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.evaluate(() => window.UI.show_status('storage unavailable: best score saved for this session only', 'warn'));
+  const bannerFit = await page.evaluate(() => {
+    const doc = document.documentElement;
+    const footer = document.querySelector('footer.footer').getBoundingClientRect();
+    const banner = document.getElementById('status-banner').getBoundingClientRect();
+    return {
+      noScroll: doc.scrollHeight <= doc.clientHeight && doc.scrollWidth <= doc.clientWidth,
+      footerVisible: footer.height > 0 && footer.bottom <= window.innerHeight + 1,
+      bannerVisible: banner.height > 0 && banner.bottom <= window.innerHeight + 1
+    };
+  });
+  assert.deepEqual(bannerFit, { noScroll: true, footerVisible: true, bannerVisible: true });
+  await page.click('#status-close');
 
   // verify rapid ai toggle + reset safety
   await page.click('#ai-btn');
