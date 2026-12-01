@@ -199,6 +199,12 @@ const UI = (() => {
 
   const status_el = document.getElementById('status-banner');
   const status_text_el = document.getElementById('status-text');
+  const announcer_el = document.getElementById('game-announcer');
+
+  function announce(text) {
+    if (!announcer_el) return;
+    announcer_el.textContent = text ? String(text) : '';
+  }
 
   function show_status(text, level) {
     if (!status_el || !status_text_el) return;
@@ -386,6 +392,7 @@ const UI = (() => {
     hide_message,
     show_status,
     hide_status,
+    announce,
     update_latency,
     set_turbo,
     update_decision_hud

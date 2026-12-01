@@ -123,6 +123,52 @@ const Game = (() => {
   const retry_btn = document.getElementById('retry-btn');
   let turbo_mode = false;
 
+  function clear_saved_state() {
+    if (storage_get('2048-state') !== null) {
+      storage_remove('2048-state');
+    }
+  }
+
+  function save_state() {
+    if (!board || game_over) {
+      clear_saved_state();
+      return;
+    }
+    storage_set('2048-state', JSON.stringify({ board, score }));
+  }
+
+  function load_saved_state() {
+    const raw = storage_get('2048-state');
+    if (!raw) return null;
+    try {
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== 'object') return null;
+      if (!Number.isInteger(data.score) || data.score < 0 || !Number.isSafeInteger(data.score)) return null;
+      if (!Array.isArray(data.board) || data.board.length !== 4) return null;
+      let non_zero = 0;
+      const clean_board = [];
+      for (let r = 0; r < 4; r++) {
+        const row = data.board[r];
+        if (!Array.isArray(row) || row.length !== 4) return null;
+        const clean_row = [];
+        for (let c = 0; c < 4; c++) {
+          const v = row[c];
+          if (!Number.isInteger(v) || v < 0) return null;
+          if (v !== 0) {
+            if (v < 2 || !Number.isInteger(Math.log2(v))) return null;
+            non_zero++;
+          }
+          clean_row.push(v);
+        }
+        clean_board.push(clean_row);
+      }
+      if (non_zero === 0 || is_game_over(clean_board)) return null;
+      return { board: clean_board, score: data.score };
+    } catch (_) {
+      return null;
+    }
+  }
+
   function do_move(direction) {
     if (game_over || (!ai_playing && input_locked)) return;
 
@@ -162,21 +208,27 @@ const Game = (() => {
 
     if (is_game_over(board)) {
       game_over = true;
+      clear_saved_state();
       clear_game_over_timer();
       game_over_timer_id = setTimeout(() => {
         game_over_timer_id = null;
-        if (game_over) UI.show_message('game over');
+        if (game_over) {
+          UI.show_message('game over');
+          if (typeof UI.announce === 'function') UI.announce(`game over, final score ${score}`);
+        }
       }, 300);
+    } else {
+      save_state();
     }
   }
 
-  function new_game() {
-    ai_run_token++;
-    clear_ai_timer();
-    clear_game_over_timer();
-    clear_input_lock_timer();
-    board = create_board();
-    score = 0;
+  function apply_board_state(next_board, next_score) {
+    board = next_board;
+    score = next_score;
+    if (score > best) {
+      best = score;
+      storage_set('2048-best', best);
+    }
     game_over = false;
     input_locked = false;
     ai_playing = false;
@@ -184,9 +236,19 @@ const Game = (() => {
     if (typeof UI.update_latency === 'function') UI.update_latency(null);
     if (typeof UI.update_decision_hud === 'function') UI.update_decision_hud(null);
     UI.hide_message();
-    UI.update_score(0);
+    UI.update_score(score);
     UI.update_best(best);
     UI.render(board, null, null);
+  }
+
+  function new_game(skip_announce) {
+    ai_run_token++;
+    clear_ai_timer();
+    clear_game_over_timer();
+    clear_input_lock_timer();
+    clear_saved_state();
+    apply_board_state(create_board(), 0);
+    if (!skip_announce && typeof UI.announce === 'function') UI.announce('new game started');
   }
 
   let last_focused_el = null;
@@ -236,10 +298,15 @@ const Game = (() => {
       trap_modal_focus(e);
       return;
     }
-    if (modal_open || ai_playing) return;
-    const map = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 };
+    if (modal_open || ai_playing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const map = {
+      ArrowUp: 0, w: 0, W: 0,
+      ArrowRight: 1, d: 1, D: 1,
+      ArrowDown: 2, s: 2, S: 2,
+      ArrowLeft: 3, a: 3, A: 3
+    };
     if (map[e.key] !== undefined) {
-      e.preventDefault();
+      if (typeof e.preventDefault === 'function') e.preventDefault();
       do_move(map[e.key]);
     }
   }
@@ -450,8 +517,8 @@ const Game = (() => {
       touch_target.addEventListener('touchcancel', handle_touch_cancel, { passive: true });
     }
 
-    new_game_btn.addEventListener('click', new_game);
-    retry_btn.addEventListener('click', new_game);
+    new_game_btn.addEventListener('click', () => new_game(false));
+    retry_btn.addEventListener('click', () => new_game(false));
     ai_btn.addEventListener('click', toggle_ai);
     if (speed_btn) speed_btn.addEventListener('click', toggle_speed);
 
@@ -528,7 +595,12 @@ const Game = (() => {
     } catch (_) {}
     storage_remove('2048-tuple-games-learned');
 
-    new_game();
+    const saved = load_saved_state();
+    if (saved) {
+      apply_board_state(saved.board, saved.score);
+    } else {
+      new_game(true);
+    }
 
     if (telemetry_state.storage_degraded) {
       notify_storage_degraded();

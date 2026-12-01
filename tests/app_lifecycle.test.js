@@ -360,3 +360,41 @@ test('best_move_async awaits init_wasm offline and worker cancellation ignores s
   assert.equal(app.ctx.window.Telemetry.get_report().moves_ai, 0);
   assert.equal(app.dom.getEl('ai-btn').textContent, 'let ai play');
 });
+
+test('autosave restores valid mid-game state, ignores corrupted storage, supports WASD without modifier hijack, and announces events', () => {
+  const savedBoard = [[512, 256, 0, 0], [16, 8, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+  const persisted = {
+    '2048-best': '100',
+    '2048-state': JSON.stringify({ board: savedBoard, score: 4200 })
+  };
+  const lsImpl = {
+    getItem: (k) => (k in persisted ? persisted[k] : null),
+    setItem: (k, v) => { persisted[k] = String(v); },
+    removeItem: (k) => { delete persisted[k]; }
+  };
+  const app = loadFullApp({ localStorageImpl: lsImpl });
+  assert.deepEqual(JSON.parse(JSON.stringify(app.ctx.Game.get_board())), savedBoard);
+  assert.equal(String(app.dom.getEl('score').textContent), '4200');
+  assert.equal(String(app.dom.getEl('best').textContent), '4200');
+
+  // WASD moves board while Ctrl/Meta combos are ignored
+  app.dom.listeners['doc:keydown']({ key: 'w', ctrlKey: true, preventDefault() { throw new Error('should not prevent Ctrl+W'); } });
+  assert.equal(app.ctx.window.Telemetry.get_report().moves_human, 0);
+  app.dom.listeners['doc:keydown']({ key: 'd', preventDefault() {} });
+  assert.equal(app.ctx.window.Telemetry.get_report().moves_human, 1);
+  assert.ok(persisted['2048-state']);
+
+  // new game clears saved mid-game state and announces
+  app.dom.listeners['new-game-btn:click']();
+  assert.equal(persisted['2048-state'], undefined);
+  assert.equal(app.dom.getEl('game-announcer').textContent, 'new game started');
+
+  // corrupted or already-dead saved state falls back to a fresh playable board
+  for (const bad of ['{broken', JSON.stringify({ board: [[3, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], score: 10 }), JSON.stringify({ board: [[2, 4, 2, 4], [4, 2, 4, 2], [2, 4, 2, 4], [4, 2, 4, 2]], score: 50 })]) {
+    const badApp = loadFullApp({
+      localStorageImpl: { getItem: (k) => (k === '2048-state' ? bad : null), setItem() {}, removeItem() {} }
+    });
+    assert.equal(badApp.ctx.Game.get_board().flat().filter(x => x > 0).length, 2);
+    assert.equal(String(badApp.dom.getEl('score').textContent), '0');
+  }
+});

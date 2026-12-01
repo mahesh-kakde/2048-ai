@@ -19,7 +19,7 @@ test('legacy v2/v3 model files and script tags remain excluded from production r
   for (const rel of [...scriptSrcs, 'style.css', getWasmBinaryPath()]) {
     totalBytes += fs.statSync(path.join(ROOT, rel)).size;
   }
-  assert.ok(totalBytes < 120 * 1024, `core runtime exceeds budget: ${totalBytes} bytes`);
+  assert.ok(totalBytes < 160 * 1024, `core source exceeds budget: ${totalBytes} bytes`);
 });
 
 test('404 page uses root-relative stylesheet and home navigation routes', () => {
@@ -78,6 +78,7 @@ test('accessibility markup, reduced motion, reflow overflow, and wcag aa contras
   assert.match(html, /class="modal-tabs"[^>]*role="tablist"/);
   assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*aria-controls="tab-benchmark"/);
   assert.match(html, /id="tab-benchmark"[^>]*role="tabpanel"[^>]*aria-labelledby="tab-btn-benchmark"/);
+  assert.match(html, /id="game-announcer"[^>]*aria-live="polite"/);
 
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
@@ -201,6 +202,11 @@ test('dist build strictly includes runtime assets and excludes notebooks, c sour
 
     const builtAiCode = fs.readFileSync(path.join(tmpOut, hashedAi), 'utf8');
     assert.ok(builtAiCode.includes('const EMBEDDED_WASM_B64 = "";'));
+    let distCoreBytes = Buffer.byteLength(builtHtml, 'utf8');
+    for (const rel of [hashedCss, hashedAi, hashedWorker, hashedMain, actual.find(f => /^js\/game\./.test(f)), actual.find(f => /^js\/ui\./.test(f)), getWasmBinaryPath()]) {
+      distCoreBytes += fs.statSync(path.join(tmpOut, rel)).size;
+    }
+    assert.ok(distCoreBytes < 120 * 1024, `built dist core runtime exceeds 120 KB budget: ${distCoreBytes} bytes`);
     assert.equal(fs.existsSync(path.join(tmpOut, 'wasm', 'engine.c')), false);
     assert.equal(fs.existsSync(path.join(tmpOut, 'package.json')), false);
     assert.equal(fs.existsSync(path.join(tmpOut, 'tests')), false);

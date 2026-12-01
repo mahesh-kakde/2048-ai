@@ -116,11 +116,13 @@
 
         <div class="status-banner" id="status-banner" role="status" aria-live="polite">
           <span class="status-text" id="status-text"></span>
-          <button type="button" class="status-close" id="status-close" aria-label="dismiss notice">x</button>
+          <button type="button" class="status-close" id="status-close" aria-label="dismiss notice">&times;</button>
         </div>
       </div>
 
     </main>
+
+    <div class="sr-only" id="game-announcer" aria-live="polite" aria-atomic="true"></div>
 
     <footer class="footer">
       <span>Created by <a href="https://maheshkakde.com" target="_blank" rel="noopener noreferrer">Mahesh Kakde</a></span>
@@ -137,7 +139,7 @@
           <button type="button" class="modal-tab active" role="tab" id="tab-btn-benchmark" aria-selected="true" aria-controls="tab-benchmark" tabindex="0" data-tab="benchmark">personal benchmark</button>
           <button type="button" class="modal-tab" role="tab" id="tab-btn-technical" aria-selected="false" aria-controls="tab-technical" tabindex="-1" data-tab="technical">technical notes</button>
         </div>
-        <button type="button" class="btn-icon modal-close" id="modal-close" aria-label="close modal">x</button>
+        <button type="button" class="btn-icon modal-close" id="modal-close" aria-label="close modal">&times;</button>
       </div>
 
       <div class="modal-tab-content active" id="tab-benchmark" role="tabpanel" aria-labelledby="tab-btn-benchmark" aria-hidden="false">
