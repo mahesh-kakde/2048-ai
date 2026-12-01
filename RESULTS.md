@@ -81,7 +81,7 @@ symmetric n-tuple network with td reinforcement learning and expectimax search:
 
 ---
 
-## model v4 (v4.1.0)
+## model v4 (v4.1.1)
 
 compiled c11 webassembly 128-bit bitboard expectimax with 16-bit monotonic row/column score maps:
 - architecture: 128-bit integer bitboard representation (`two uint64_t` words, 8 bits per cell exponent supporting 65,536+ tiles), 65,536-entry 16-bit precomputed left/right slide tables and monotonic score map fast path for tiles `<= 32,768` (seamless 8-bit fallback above), compiled with `zig 0.17.1` (`-target wasm32-freestanding -O3`) to content-hashed `wasm/engine.<hash>.wasm` (13 exports) with `EMBEDDED_WASM_B64` retained only in source for local `file://` runs

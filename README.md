@@ -6,7 +6,7 @@ a browser-based 2048 game with an ai agent powered by compiled webassembly expec
 
 play 2048 with keyboard arrow keys, `wasd`, or touch swipes on mobile, or hand control over to the ai. the ai runs off the main thread in a web worker using compiled webassembly expectimax search with 16-bit monotonic score maps, corner-anchor protection, terminal loss penalties, and selective chance pruning. everything runs directly in your browser.
 
-## what's new in v4 (v4.1.0)
+## what's new in v4 (v4.1.1)
 
 - **compiled webassembly 128-bit bitboard expectimax:** c11 search engine compiled with `zig 0.17.1` (`-target wasm32-freestanding -O3`) to content-hashed `wasm/engine.<hash>.wasm`, encoding `8`-bit `65,536+` tile exponents with `65,536`-entry 16-bit row lookup tables up to `32,768`, swar empty-cell fast paths, and a `131,072`-entry 64-bit zobrist cache (`ages 1-255`).
 - **16-bit monotonic score maps (`r * 2^r`):** evaluates rows and transposed columns with a `65,536`-entry table rewarding descending gradients, merge pairs, and corner anchors while applying `12x` break penalties.
