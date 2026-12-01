@@ -525,19 +525,6 @@ body {
   transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.hud-dir-best {
-  background: #f2cf66;
-  border-color: #c29b27;
-  box-shadow: 0 1px 4px rgba(194, 155, 39, 0.22);
-}
-
-.hud-dir-best .hud-label,
-.hud-dir-best .hud-val,
-.hud-dir-best .hud-prob {
-  color: var(--tile-text-dark) !important;
-  font-weight: 700;
-}
-
 .hud-dir-invalid {
   background: #f6f2ea;
   border-color: #e6dfd3;
@@ -558,6 +545,19 @@ body {
 .hud-dir-danger .hud-val,
 .hud-dir-danger .hud-prob {
   color: #7f1d1d !important;
+  font-weight: 700;
+}
+
+.hud-dir-best {
+  background: #f2cf66;
+  border-color: #c29b27;
+  box-shadow: 0 1px 4px rgba(194, 155, 39, 0.22);
+}
+
+.hud-dir-best .hud-label,
+.hud-dir-best .hud-val,
+.hud-dir-best .hud-prob {
+  color: var(--tile-text-dark) !important;
   font-weight: 700;
 }
 

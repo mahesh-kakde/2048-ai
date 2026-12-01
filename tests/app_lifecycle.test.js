@@ -302,6 +302,20 @@ test('decision hud normalizes valid softmax percentages to sum to exactly 100', 
     }
     if (validCount > 0) assert.equal(sum, 100, `expected 100% sum, got ${sum} for ${JSON.stringify(c)}`);
   }
+
+  // forced anchor-violation fallback: best_dir stays highlighted as 'forced' and probs sum to 100%
+  ctx.UI.update_decision_hud({ up: null, right: -1e10 + 8000, down: -1e10 + 500, left: null, best_dir: 1 });
+  assert.equal(dom.getEl('hud-dir-right').classList.contains('hud-dir-best'), true);
+  assert.equal(dom.getEl('hud-dir-right').classList.contains('hud-dir-danger'), false);
+  assert.equal(dom.getEl('hud-val-right').textContent, 'forced');
+  assert.equal(dom.getEl('hud-prob-right').textContent, '100%');
+  assert.equal(dom.getEl('hud-dir-down').classList.contains('hud-dir-danger'), true);
+  assert.equal(dom.getEl('hud-val-down').textContent, 'danger');
+  assert.equal(dom.getEl('hud-prob-down').textContent, '0% (risk)');
+
+  ctx.UI.update_decision_hud({ up: -1e10 + 500, right: -1e10 + 500, down: null, left: null, best_dir: 0 });
+  assert.equal(dom.getEl('hud-prob-up').textContent, '50%');
+  assert.equal(dom.getEl('hud-prob-right').textContent, '50% (risk)');
 });
 
 test('best_move_async awaits init_wasm offline and worker cancellation ignores stale results after stop/reset', async () => {

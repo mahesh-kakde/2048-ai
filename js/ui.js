@@ -279,23 +279,33 @@ const UI = (() => {
     // compute winning probability percentages normalized via largest-remainder rounding
     const probs = [0, 0, 0, 0];
     let max_v = -Infinity;
-    let valid_count = 0;
+    let safe_count = 0;
+    let forced_max_v = -Infinity;
+    let numeric_count = 0;
     for (let d = 0; d < 4; d++) {
       const v = vals[d];
-      if (typeof v === 'number' && v > -5e9) {
-        if (v > max_v) max_v = v;
-        valid_count++;
+      if (typeof v === 'number') {
+        numeric_count++;
+        if (v > forced_max_v) forced_max_v = v;
+        if (v > -5e9) {
+          if (v > max_v) max_v = v;
+          safe_count++;
+        }
       }
     }
 
-    if (valid_count > 0 && max_v > -Infinity) {
+    const all_forced_danger = safe_count === 0 && numeric_count > 0;
+    const ref_max = all_forced_danger ? forced_max_v : max_v;
+
+    if (ref_max > -Infinity && (safe_count > 0 || all_forced_danger)) {
       const weights = [0, 0, 0, 0];
       let total_weight = 0;
-      const temp = Math.max(10, Math.abs(max_v) * 0.05);
+      const base_scale = all_forced_danger ? (ref_max + 1e10) : ref_max;
+      const temp = Math.max(10, Math.abs(base_scale) * 0.05);
       for (let d = 0; d < 4; d++) {
         const v = vals[d];
-        if (typeof v === 'number' && v > -5e9) {
-          const diff = (v - max_v) / temp;
+        if (typeof v === 'number' && (all_forced_danger || v > -5e9)) {
+          const diff = (v - ref_max) / temp;
           const w = Math.exp(Math.max(-20, diff));
           weights[d] = w;
           total_weight += w;
@@ -333,16 +343,20 @@ const UI = (() => {
       if (!item || !item.el) continue;
       const v = vals[d];
       const is_danger = typeof v === 'number' && v < -5e9;
+      const is_best = d === best_d;
+      const is_forced_best = all_forced_danger && is_best && is_danger;
 
-      item.el.classList.toggle('hud-dir-best', d === best_d);
+      item.el.classList.toggle('hud-dir-best', is_best);
       item.el.classList.toggle('hud-dir-invalid', v === null || v === undefined);
-      item.el.classList.toggle('hud-dir-danger', is_danger);
+      item.el.classList.toggle('hud-dir-danger', is_danger && !is_forced_best);
 
       if (item.val_el) {
         if (v === null || v === undefined) {
           item.val_el.textContent = 'blocked';
         } else if (typeof v === 'string') {
           item.val_el.textContent = v;
+        } else if (is_forced_best) {
+          item.val_el.textContent = 'forced';
         } else if (is_danger) {
           item.val_el.textContent = 'danger';
         } else {
@@ -353,8 +367,10 @@ const UI = (() => {
       if (item.prob_el) {
         if (v === null || v === undefined) {
           item.prob_el.textContent = '';
+        } else if (is_forced_best) {
+          item.prob_el.textContent = `${probs[d]}%`;
         } else if (is_danger) {
-          item.prob_el.textContent = '0% (risk)';
+          item.prob_el.textContent = all_forced_danger ? `${probs[d]}% (risk)` : '0% (risk)';
         } else {
           item.prob_el.textContent = `${probs[d]}%`;
         }
