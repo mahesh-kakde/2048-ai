@@ -79,7 +79,8 @@ async function init_wasm() {
     try {
       let bytes = null;
       try {
-        const response = await fetch(WASM_BINARY_PATH);
+        const wasmUrl = (typeof importScripts === 'function') ? '../' + WASM_BINARY_PATH : WASM_BINARY_PATH;
+        const response = await fetch(wasmUrl);
         if (response.ok) {
           bytes = await response.arrayBuffer();
         }
@@ -116,7 +117,7 @@ async function init_wasm() {
   return wasm_init_promise;
 }
 
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && typeof importScripts !== 'function') {
   init_wasm();
 }
 
@@ -435,6 +436,79 @@ function get_last_search_stats() {
   };
 }
 
+let ai_worker = null;
+let ai_worker_failed = false;
+let worker_req_seq = 0;
+const worker_pending = new Map();
+
+function reset_worker(err) {
+  if (ai_worker) {
+    try { ai_worker.terminate(); } catch (_) {}
+    ai_worker = null;
+  }
+  const pending = Array.from(worker_pending.values());
+  worker_pending.clear();
+  for (const p of pending) {
+    p.reject(err || new Error('worker failed'));
+  }
+}
+
+function ensure_worker(worker_path) {
+  if (ai_worker || ai_worker_failed || typeof Worker !== 'function' || !worker_path) return ai_worker;
+  if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') return null;
+  try {
+    const w = new Worker(worker_path);
+    w.onmessage = (e) => {
+      const msg = e && e.data;
+      if (!msg || !worker_pending.has(msg.id)) return;
+      const entry = worker_pending.get(msg.id);
+      worker_pending.delete(msg.id);
+      if (msg.error) {
+        entry.reject(new Error(msg.error));
+        return;
+      }
+      if (msg.stats) {
+        last_search_depth = msg.stats.depth;
+        last_move_time_ms = msg.stats.time_ms;
+        nodes_evaluated = msg.stats.nodes;
+        tt_hits_count = msg.stats.tt_hits;
+        if (msg.stats.directional) {
+          last_directional_telemetry = msg.stats.directional;
+        }
+      }
+      entry.resolve({ dir: msg.best_dir, stats: msg.stats || get_last_search_stats() });
+    };
+    w.onerror = () => {
+      ai_worker_failed = true;
+      reset_worker(new Error('worker runtime error'));
+    };
+    ai_worker = w;
+    return ai_worker;
+  } catch (_) {
+    ai_worker_failed = true;
+    return null;
+  }
+}
+
+async function best_move_async(board, worker_path) {
+  const w = ensure_worker(worker_path);
+  if (w) {
+    try {
+      return await new Promise((resolve, reject) => {
+        const id = ++worker_req_seq;
+        worker_pending.set(id, { resolve, reject });
+        w.postMessage({ id, board });
+      });
+    } catch (_) {
+      ai_worker_failed = true;
+      reset_worker();
+    }
+  }
+  await init_wasm();
+  const dir = ai_best_move(board);
+  return { dir, stats: get_last_search_stats() };
+}
+
 if (typeof window !== 'undefined') {
   window.ai_best_move = ai_best_move;
   window.get_directional_values = get_directional_values;
@@ -442,6 +516,7 @@ if (typeof window !== 'undefined') {
   window.init_wasm = init_wasm;
   window.AI = {
     best_move: ai_best_move,
+    best_move_async,
     get_stats: get_last_search_stats,
     is_wasm_ready: () => wasm_ready,
     init_wasm

@@ -24,7 +24,7 @@ play 2048 with keyboard arrow keys or touch swipes on mobile, or hand control ov
 
 - keyboard arrow keys and board-scoped mobile touch swipe controls
 - autonomous ai play with visible css-grid tile sliding and merging animations
-- normal mode (200ms moves) and turbo mode (40ms moves with 28ms slide animations)
+- normal mode (200ms moves) and turbo mode (68ms frame-aligned moves with 52ms gpu slide animations)
 - live move latency indicator (ms/move)
 - live decision telemetry displaying expected values and 100%-normalized softmax probabilities for all directions
 - compiled webassembly bitboard engine with embedded base64 and javascript fallback

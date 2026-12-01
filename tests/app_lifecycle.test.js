@@ -42,7 +42,7 @@ test('app handles restricted localStorage, quota errors, corrupted values, and p
 test('async AI, game-over, and input-lock timers cancel cleanly without leaks', () => {
   const timers = createFakeTimers();
   const { dom } = loadFullApp({ timersImpl: timers });
-  const aiTimers = () => timers.list().filter(t => t.delay === 200 || t.delay === 40);
+  const aiTimers = () => timers.list().filter(t => t.delay === 200 || t.delay === 68);
 
   dom.listeners['ai-btn:click']();
   assert.equal(aiTimers().length, 1);
@@ -116,14 +116,14 @@ test('UI uses CSS grid variables, slides tiles cleanly without leaks, and separa
   timers.flushAll();
   assert.equal(wrapperEl.children.filter(c => c.classList.contains('tile-retiring')).length, 0);
 
-  // turbo retiring-tile cleanup completes before the 40ms turbo ai step delay
+  // turbo retiring-tile cleanup completes before the 68ms turbo ai step delay
   ctx.UI.set_turbo(true);
   ctx.UI.render([[8, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], null, [[0, 0]], [
     { from: [0, 0], to: [0, 0], value: 4, merged: true },
     { from: [0, 1], to: [0, 0], value: 4, merged: true }
   ]);
-  const turboCleanup = timers.list().find(t => t.delay < 40);
-  assert.ok(turboCleanup && turboCleanup.delay === 32);
+  const turboCleanup = timers.list().find(t => t.delay < 68);
+  assert.ok(turboCleanup && turboCleanup.delay === 56);
   timers.flushAll();
   ctx.UI.set_turbo(false);
 
@@ -132,8 +132,8 @@ test('UI uses CSS grid variables, slides tiles cleanly without leaks, and separa
   assert.equal(dom.getEl('latency-badge').textContent, '-- ms');
 
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
-  assert.match(css, /\.tile\s*\{[\s\S]*left:\s*calc\(var\(--cell-gap\)\s*\+\s*var\(--col/);
-  assert.match(css, /\.tile\s*\{[\s\S]*top:\s*calc\(var\(--cell-gap\)\s*\+\s*var\(--row/);
+  assert.match(css, /\.tile\s*\{[\s\S]*transform:\s*translate3d\([\s\S]*var\(--col/);
+  assert.match(css, /\.tile\s*\{[\s\S]*transform:\s*translate3d\([\s\S]*var\(--row/);
 });
 
 test('runtime telemetry tracks errors, wasm fallback, degraded storage, and dismissible status banner', async () => {
@@ -302,4 +302,47 @@ test('decision hud normalizes valid softmax percentages to sum to exactly 100', 
     }
     if (validCount > 0) assert.equal(sum, 100, `expected 100% sum, got ${sum} for ${JSON.stringify(c)}`);
   }
+});
+
+test('best_move_async awaits init_wasm offline and worker cancellation ignores stale results after stop/reset', async () => {
+  const { ctx } = loadFullApp({ enableWasm: true });
+  assert.equal(ctx.window.AI.is_wasm_ready(), false);
+  const res = await ctx.window.AI.best_move_async(
+    [[2, 2, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+    null
+  );
+  assert.equal(ctx.window.AI.is_wasm_ready(), true);
+  assert.equal(res.stats.source, 'wasm-expectimax');
+  assert.ok(res.dir >= 0 && res.dir <= 3);
+
+  const timers = createFakeTimers();
+  const app = loadFullApp({ timersImpl: timers });
+  const pendingReplies = [];
+  app.ctx.Worker = function FakeWorker() {
+    return {
+      postMessage(msg) { pendingReplies.push({ msg, target: this }); },
+      terminate() {}
+    };
+  };
+  app.ctx.requestAnimationFrame = (cb) => {
+    cb();
+    return 1;
+  };
+  app.ctx.cancelAnimationFrame = () => {};
+
+  app.dom.listeners['ai-btn:click']();
+  assert.equal(pendingReplies.length, 1);
+  // stop ai before worker resolves -> stale worker message must not execute a move
+  app.dom.listeners['ai-btn:click']();
+  const first = pendingReplies[0];
+  first.target.onmessage({
+    data: {
+      id: first.msg.id,
+      best_dir: 3,
+      stats: { depth: 5, time_ms: 4, nodes: 100, tt_hits: 10, source: 'wasm-expectimax', directional: { up: 1, right: 2, down: 3, left: 4, best_dir: 3, raw: [1, 2, 3, 4] } }
+    }
+  });
+  await new Promise(r => setImmediate(r));
+  assert.equal(app.ctx.window.Telemetry.get_report().moves_ai, 0);
+  assert.equal(app.dom.getEl('ai-btn').textContent, 'let ai play');
 });

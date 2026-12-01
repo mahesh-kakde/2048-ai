@@ -28,7 +28,10 @@ const UI = (() => {
       el.classList.add('tile-super');
     }
     el.setAttribute('data-value', value);
-    el.textContent = value;
+    const inner = document.createElement('div');
+    inner.className = 'tile-inner';
+    inner.textContent = value;
+    el.appendChild(inner);
     set_tile_position(el, row, col);
     return el;
   }
@@ -112,7 +115,6 @@ const UI = (() => {
 
       if (m.merged) {
         el.classList.add('tile-retiring');
-        el.style.zIndex = '9';
         new_retiring.push(el);
       } else {
         next_grid[tr][tc] = el;
@@ -173,7 +175,7 @@ const UI = (() => {
     retiring_tiles = new_retiring;
 
     if (retiring_tiles.length > 0) {
-      const cleanup_ms = board_el.classList.contains('turbo') ? 32 : 155;
+      const cleanup_ms = board_el.classList.contains('turbo') ? 56 : 112;
       cleanup_timer = setTimeout(clear_retiring, cleanup_ms);
     }
   }
@@ -374,27 +376,28 @@ const UI = (() => {
   };
 })();
 
-// force immediate tile coordinate recalculation when viewport/media breakpoints change
+// disable tile transitions during viewport resize without per-tile layout thrashing
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && typeof document !== 'undefined') {
+  let resize_raf_id = null;
   window.addEventListener('resize', () => {
     const board = document.getElementById('board');
     const wrap = board && board.parentElement;
     if (!wrap) return;
     wrap.classList.add('board-resizing');
-    void wrap.offsetWidth;
-    const tiles = wrap.querySelectorAll('.tile');
-    for (let i = 0; i < tiles.length; i++) {
-      const t = tiles[i];
-      const r = t.style.getPropertyValue('--row');
-      const c = t.style.getPropertyValue('--col');
-      t.style.setProperty('--row', '-1');
-      t.style.setProperty('--col', '-1');
-      void t.offsetWidth;
-      t.style.setProperty('--row', r);
-      t.style.setProperty('--col', c);
+    if (resize_raf_id !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(resize_raf_id);
     }
-    void wrap.offsetWidth;
-    wrap.classList.remove('board-resizing');
+    const clear_resize = () => {
+      resize_raf_id = null;
+      wrap.classList.remove('board-resizing');
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      resize_raf_id = requestAnimationFrame(() => {
+        resize_raf_id = requestAnimationFrame(clear_resize);
+      });
+    } else {
+      clear_resize();
+    }
   });
 }
 

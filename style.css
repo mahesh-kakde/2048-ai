@@ -293,10 +293,25 @@ body {
 
 .tile {
   position: absolute;
+  left: 0;
+  top: 0;
   width: var(--cell-size);
   height: var(--cell-size);
-  left: calc(var(--cell-gap) + var(--col, 0) * (var(--cell-size) + var(--cell-gap)));
-  top: calc(var(--cell-gap) + var(--row, 0) * (var(--cell-size) + var(--cell-gap)));
+  transform: translate3d(
+    calc(var(--cell-gap) + var(--col, 0) * (var(--cell-size) + var(--cell-gap))),
+    calc(var(--cell-gap) + var(--row, 0) * (var(--cell-size) + var(--cell-gap))),
+    0
+  );
+  user-select: none;
+  z-index: 10;
+  will-change: transform;
+  transition: transform 105ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tile-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
   border-radius: calc(var(--radius) - 1px);
   display: flex;
   align-items: center;
@@ -304,32 +319,33 @@ body {
   font-family: var(--font-mono);
   font-weight: 700;
   color: var(--tile-text-dark);
-  user-select: none;
-  z-index: 10;
-  transition: top 150ms ease-in-out, left 150ms ease-in-out;
+}
+
+.tile-retiring {
+  z-index: 9;
 }
 
 .board-wrapper.board-resizing .tile {
   transition: none !important;
 }
 
-.tile[data-value="2"]     { background: var(--tile-2);     font-size: calc(var(--cell-size) * 0.44); color: var(--tile-text-dark); }
-.tile[data-value="4"]     { background: var(--tile-4);     font-size: calc(var(--cell-size) * 0.44); color: var(--tile-text-dark); }
-.tile[data-value="8"]     { background: var(--tile-8);     font-size: calc(var(--cell-size) * 0.44); color: var(--tile-text-dark); }
-.tile[data-value="16"]    { background: var(--tile-16);    font-size: calc(var(--cell-size) * 0.40); color: var(--tile-text-dark); }
-.tile[data-value="32"]    { background: var(--tile-32);    font-size: calc(var(--cell-size) * 0.40); color: var(--tile-text-dark); }
-.tile[data-value="64"]    { background: var(--tile-64);    font-size: calc(var(--cell-size) * 0.40); color: var(--tile-text-dark); }
-.tile[data-value="128"]   { background: var(--tile-128);   font-size: calc(var(--cell-size) * 0.34); color: var(--tile-text-dark); }
-.tile[data-value="256"]   { background: var(--tile-256);   font-size: calc(var(--cell-size) * 0.34); color: var(--tile-text-dark); }
-.tile[data-value="512"]   { background: var(--tile-512);   font-size: calc(var(--cell-size) * 0.34); color: var(--tile-text-dark); }
-.tile[data-value="1024"]  { background: var(--tile-1024);  font-size: calc(var(--cell-size) * 0.28); color: var(--tile-text-dark); }
-.tile[data-value="2048"]  { background: var(--tile-2048);  font-size: calc(var(--cell-size) * 0.28); color: var(--tile-text-dark); }
-.tile[data-value="4096"]  { background: var(--tile-4096);  font-size: calc(var(--cell-size) * 0.28); color: var(--tile-text-light); }
-.tile[data-value="8192"]  { background: var(--tile-8192);  font-size: calc(var(--cell-size) * 0.28); color: #fcedd0; box-shadow: 0 0 10px rgba(74, 40, 64, 0.45); }
-.tile[data-value="16384"] { background: var(--tile-16384); font-size: calc(var(--cell-size) * 0.23); color: #edd29e; border: 1px solid rgba(237, 210, 158, 0.45); box-shadow: 0 0 14px rgba(35, 42, 56, 0.55); }
+.tile[data-value="2"] > .tile-inner     { background: var(--tile-2);     font-size: calc(var(--cell-size) * 0.44); color: var(--tile-text-dark); }
+.tile[data-value="4"] > .tile-inner     { background: var(--tile-4);     font-size: calc(var(--cell-size) * 0.44); color: var(--tile-text-dark); }
+.tile[data-value="8"] > .tile-inner     { background: var(--tile-8);     font-size: calc(var(--cell-size) * 0.44); color: var(--tile-text-dark); }
+.tile[data-value="16"] > .tile-inner    { background: var(--tile-16);    font-size: calc(var(--cell-size) * 0.40); color: var(--tile-text-dark); }
+.tile[data-value="32"] > .tile-inner    { background: var(--tile-32);    font-size: calc(var(--cell-size) * 0.40); color: var(--tile-text-dark); }
+.tile[data-value="64"] > .tile-inner    { background: var(--tile-64);    font-size: calc(var(--cell-size) * 0.40); color: var(--tile-text-dark); }
+.tile[data-value="128"] > .tile-inner   { background: var(--tile-128);   font-size: calc(var(--cell-size) * 0.34); color: var(--tile-text-dark); }
+.tile[data-value="256"] > .tile-inner   { background: var(--tile-256);   font-size: calc(var(--cell-size) * 0.34); color: var(--tile-text-dark); }
+.tile[data-value="512"] > .tile-inner   { background: var(--tile-512);   font-size: calc(var(--cell-size) * 0.34); color: var(--tile-text-dark); }
+.tile[data-value="1024"] > .tile-inner  { background: var(--tile-1024);  font-size: calc(var(--cell-size) * 0.28); color: var(--tile-text-dark); }
+.tile[data-value="2048"] > .tile-inner  { background: var(--tile-2048);  font-size: calc(var(--cell-size) * 0.28); color: var(--tile-text-dark); }
+.tile[data-value="4096"] > .tile-inner  { background: var(--tile-4096);  font-size: calc(var(--cell-size) * 0.28); color: var(--tile-text-light); }
+.tile[data-value="8192"] > .tile-inner  { background: var(--tile-8192);  font-size: calc(var(--cell-size) * 0.28); color: #fcedd0; box-shadow: 0 0 10px rgba(74, 40, 64, 0.45); }
+.tile[data-value="16384"] > .tile-inner { background: var(--tile-16384); font-size: calc(var(--cell-size) * 0.23); color: #edd29e; border: 1px solid rgba(237, 210, 158, 0.45); box-shadow: 0 0 14px rgba(35, 42, 56, 0.55); }
 
 /* understated 32,768 crimson-gold styling with calm ambient breathing and subtle shimmer */
-.tile[data-value="32768"] {
+.tile[data-value="32768"] > .tile-inner {
   background: var(--tile-32768);
   font-size: calc(var(--cell-size) * 0.23);
   color: #fcedd0;
@@ -338,7 +354,7 @@ body {
   overflow: hidden;
 }
 
-.tile[data-value="32768"]::after {
+.tile[data-value="32768"] > .tile-inner::after {
   content: '';
   position: absolute;
   inset: -60%;
@@ -363,7 +379,7 @@ body {
 }
 
 /* understated 65,536 celestial obsidian styling with calm ethereal pulse and platinum aura */
-.tile[data-value="65536"] {
+.tile[data-value="65536"] > .tile-inner {
   background: var(--tile-65536);
   font-size: calc(var(--cell-size) * 0.22);
   letter-spacing: -0.5px;
@@ -373,7 +389,7 @@ body {
   overflow: hidden;
 }
 
-.tile[data-value="65536"]::after {
+.tile[data-value="65536"] > .tile-inner::after {
   content: '';
   position: absolute;
   inset: -60%;
@@ -391,7 +407,7 @@ body {
   }
 }
 
-.tile-super {
+.tile-super > .tile-inner {
   background: var(--tile-super) !important;
   color: var(--tile-text-light) !important;
   font-size: calc(var(--cell-size) * 0.20) !important;
@@ -400,23 +416,27 @@ body {
 /* -- tile animations -- */
 
 @keyframes tile-spawn {
-  0%   { transform: scale(0); opacity: 0; }
-  100% { transform: scale(1); opacity: 1; }
+  0%   { opacity: 0; transform: scale(0); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 @keyframes tile-merge {
-  0%   { transform: scale(1); }
-  50%  { transform: scale(1.14); }
-  100% { transform: scale(1); }
+  0%   { opacity: 0; transform: scale(0.75); }
+  1%   { opacity: 1; transform: scale(0.75); }
+  55%  { opacity: 1; transform: scale(1.13); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
-.tile-new {
-  animation: tile-spawn 200ms ease;
+.tile-new > .tile-inner {
+  animation: tile-spawn 110ms cubic-bezier(0.22, 1, 0.36, 1) 60ms backwards;
 }
 
 .tile-merged {
-  animation: tile-merge 100ms ease;
   z-index: 20;
+}
+
+.tile.tile-merged[data-value] > .tile-inner {
+  animation: tile-merge 105ms cubic-bezier(0.22, 1, 0.36, 1) 86ms backwards;
 }
 
 /* -- game message overlay -- */
@@ -626,12 +646,15 @@ body {
 }
 
 .board.turbo ~ .tile {
-  transition: top 28ms linear, left 28ms linear;
+  transition: transform 52ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.board.turbo ~ .tile.tile-new,
-.board.turbo ~ .tile.tile-merged {
-  animation-duration: 35ms;
+.board.turbo ~ .tile.tile-new > .tile-inner {
+  animation: tile-spawn 48ms cubic-bezier(0.22, 1, 0.36, 1) 32ms backwards;
+}
+
+.board.turbo ~ .tile.tile-merged[data-value] > .tile-inner {
+  animation: tile-merge 48ms cubic-bezier(0.22, 1, 0.36, 1) 42ms backwards;
 }
 
 .btn:focus-visible,
@@ -1174,8 +1197,10 @@ noscript {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
 }

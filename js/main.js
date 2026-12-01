@@ -78,6 +78,7 @@ const Game = (() => {
     }
   }
 
+  const AI_WORKER_PATH = 'js/ai_worker.js';
   let board = null;
   let score = 0;
   const parsed_best = parseInt(storage_get('2048-best'), 10);
@@ -86,6 +87,8 @@ const Game = (() => {
   let input_locked = false;
   let ai_playing = false;
   let ai_timer_id = null;
+  let ai_raf_id = null;
+  let ai_run_token = 0;
   let game_over_timer_id = null;
   let input_lock_timer_id = null;
 
@@ -93,6 +96,10 @@ const Game = (() => {
     if (ai_timer_id !== null) {
       clearTimeout(ai_timer_id);
       ai_timer_id = null;
+    }
+    if (ai_raf_id !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(ai_raf_id);
+      ai_raf_id = null;
     }
   }
 
@@ -128,7 +135,7 @@ const Game = (() => {
       input_lock_timer_id = setTimeout(() => {
         input_lock_timer_id = null;
         input_locked = false;
-      }, 150);
+      }, 50);
     }
 
     board = result.board;
@@ -164,6 +171,7 @@ const Game = (() => {
   }
 
   function new_game() {
+    ai_run_token++;
     clear_ai_timer();
     clear_game_over_timer();
     clear_input_lock_timer();
@@ -285,57 +293,29 @@ const Game = (() => {
     if (typeof UI.set_turbo === 'function') UI.set_turbo(turbo_mode);
   }
 
-  function toggle_ai() {
-    if (typeof ai_best_move !== 'function') return;
-
-    clear_ai_timer();
-    clear_input_lock_timer();
-    input_locked = false;
-
-    if (ai_playing) {
-      ai_playing = false;
-      ai_btn.textContent = 'let ai play';
-      if (typeof UI.update_latency === 'function') UI.update_latency(null);
-      return;
-    }
-
-    if (game_over) return;
-
-    ai_playing = true;
-    ai_btn.textContent = 'stop ai';
-    ai_step();
+  function can_use_async_ai() {
+    if (typeof AI === 'undefined' || typeof AI.best_move_async !== 'function') return false;
+    if (typeof Worker !== 'function') return false;
+    if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') return false;
+    return true;
   }
 
-  function ai_step() {
+  function stop_ai_ui(clear_hud) {
+    ai_run_token++;
     clear_ai_timer();
-    if (!ai_playing || game_over) {
-      ai_playing = false;
-      ai_btn.textContent = 'let ai play';
-      if (typeof UI.update_latency === 'function') UI.update_latency(null);
-      return;
-    }
+    ai_playing = false;
+    ai_btn.textContent = 'let ai play';
+    if (typeof UI.update_latency === 'function') UI.update_latency(null);
+    if (clear_hud && typeof UI.update_decision_hud === 'function') UI.update_decision_hud(null);
+  }
 
-    let dir = -1;
-    try {
-      dir = ai_best_move(board);
-    } catch (err) {
-      ai_playing = false;
-      ai_btn.textContent = 'let ai play';
-      if (typeof UI.update_latency === 'function') UI.update_latency(null);
-      report_error('ai_step_error', err);
-      return;
-    }
-
+  function apply_ai_decision(dir, stats) {
     if (dir === -1) {
-      ai_playing = false;
-      ai_btn.textContent = 'let ai play';
-      if (typeof UI.update_latency === 'function') UI.update_latency(null);
-      if (typeof UI.update_decision_hud === 'function') UI.update_decision_hud(null);
-      return;
+      stop_ai_ui(true);
+      return false;
     }
 
-    if (typeof get_last_search_stats === 'function') {
-      const stats = get_last_search_stats();
+    if (stats) {
       if (typeof stats.time_ms === 'number' && Number.isFinite(stats.time_ms)) {
         telemetry_state.ai_total_ms += stats.time_ms;
         if (stats.time_ms > telemetry_state.ai_max_ms) {
@@ -351,13 +331,112 @@ const Game = (() => {
 
     do_move(dir);
     if (!ai_playing || game_over) {
+      stop_ai_ui(false);
+      return false;
+    }
+    return true;
+  }
+
+  function wait_for_step_frame(delay_ms, token) {
+    return new Promise((resolve) => {
+      const finish = () => {
+        if (token !== ai_run_token || !ai_playing || game_over) {
+          resolve(false);
+          return;
+        }
+        if (typeof requestAnimationFrame === 'function') {
+          ai_raf_id = requestAnimationFrame(() => {
+            ai_raf_id = null;
+            resolve(token === ai_run_token && ai_playing && !game_over);
+          });
+        } else {
+          resolve(true);
+        }
+      };
+
+      if (delay_ms <= 0) {
+        finish();
+      } else {
+        ai_timer_id = setTimeout(() => {
+          ai_timer_id = null;
+          finish();
+        }, delay_ms);
+      }
+    });
+  }
+
+  async function ai_step_async(token) {
+    try {
+      let pending = AI.best_move_async(board, AI_WORKER_PATH);
+      while (token === ai_run_token && ai_playing && !game_over) {
+        const res = await pending;
+        if (token !== ai_run_token || !ai_playing || game_over) return;
+
+        const rendered_at = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        if (!apply_ai_decision(res.dir, res.stats)) return;
+
+        // prefetch next move in worker while the current move animates
+        const next_search = AI.best_move_async(board, AI_WORKER_PATH);
+        const min_delay = turbo_mode ? 68 : 200;
+        const now_ms = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        const remaining = Math.max(0, min_delay - (now_ms - rendered_at));
+        const keep_going = await wait_for_step_frame(remaining, token);
+        if (!keep_going) return;
+        pending = next_search;
+      }
+    } catch (err) {
+      if (token !== ai_run_token) return;
+      stop_ai_ui(false);
+      report_error('ai_step_error', err);
+    }
+  }
+
+  function toggle_ai() {
+    if (typeof ai_best_move !== 'function' && !can_use_async_ai()) return;
+
+    ai_run_token++;
+    clear_ai_timer();
+    clear_input_lock_timer();
+    input_locked = false;
+
+    if (ai_playing) {
       ai_playing = false;
       ai_btn.textContent = 'let ai play';
       if (typeof UI.update_latency === 'function') UI.update_latency(null);
       return;
     }
 
-    const delay = turbo_mode ? 40 : 200;
+    if (game_over) return;
+
+    ai_playing = true;
+    ai_btn.textContent = 'stop ai';
+    if (can_use_async_ai()) {
+      ai_step_async(ai_run_token);
+    } else {
+      ai_step();
+    }
+  }
+
+  function ai_step() {
+    clear_ai_timer();
+    if (!ai_playing || game_over) {
+      stop_ai_ui(false);
+      return;
+    }
+
+    let dir = -1;
+    try {
+      dir = ai_best_move(board);
+    } catch (err) {
+      stop_ai_ui(false);
+      report_error('ai_step_error', err);
+      return;
+    }
+
+    const stats = typeof get_last_search_stats === 'function' ? get_last_search_stats() : null;
+    if (!apply_ai_decision(dir, stats)) return;
+
+    const delay = turbo_mode ? 68 : 200;
     ai_timer_id = setTimeout(ai_step, delay);
   }
 
