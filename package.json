@@ -5,6 +5,7 @@
   "description": "browser-based 2048 game with webassembly expectimax ai",
   "scripts": {
     "build": "node scripts/build_dist.js",
+    "build:wasm": "node scripts/build_wasm.js",
     "lint": "node tests/lint.js",
     "test": "node --test tests/*.test.js",
     "test:e2e": "node tests/e2e/smoke.mjs"

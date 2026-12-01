@@ -35,7 +35,38 @@ jobs:
             if (JSON.stringify(ciExports) !== JSON.stringify(commExports)) {
               throw new Error('wasm export mismatch between engine.c and committed wasm binary');
             }
-            console.log('wasm compile ok:', ciBuf.length, 'bytes, exports:', ciExports.length);
+            const ciInst = new WebAssembly.Instance(ciMod, {});
+            const commInst = new WebAssembly.Instance(commMod, {});
+            ciInst.exports.wasm_init();
+            commInst.exports.wasm_init();
+            const ciPtr = ciInst.exports.wasm_get_board_ptr();
+            const commPtr = commInst.exports.wasm_get_board_ptr();
+            const ciView = new Uint8Array(ciInst.exports.memory.buffer, ciPtr, 16);
+            const commView = new Uint8Array(commInst.exports.memory.buffer, commPtr, 16);
+            let seed = 0x12345678;
+            for (let t = 0; t < 50; t++) {
+              for (let i = 0; i < 16; i++) {
+                seed = (seed * 1664525 + 1013904223) >>> 0;
+                const exp = t === 0 && i === 0 ? 16 : (seed % 14);
+                ciView[i] = exp;
+                commView[i] = exp;
+              }
+              if (ciInst.exports.wasm_evaluate_buf() !== commInst.exports.wasm_evaluate_buf()) {
+                throw new Error('wasm_evaluate_buf mismatch between engine.c and committed wasm binary');
+              }
+              if (ciInst.exports.wasm_search_buf(3) !== commInst.exports.wasm_search_buf(3)) {
+                throw new Error('wasm_search_buf mismatch between engine.c and committed wasm binary');
+              }
+              if (ciInst.exports.wasm_get_nodes() !== commInst.exports.wasm_get_nodes()) {
+                throw new Error('wasm_get_nodes mismatch between engine.c and committed wasm binary');
+              }
+              for (let d = 0; d < 4; d++) {
+                if (ciInst.exports.wasm_get_dir_val(d) !== commInst.exports.wasm_get_dir_val(d)) {
+                  throw new Error('wasm_get_dir_val mismatch between engine.c and committed wasm binary');
+                }
+              }
+            }
+            console.log('wasm compile & parity ok:', ciBuf.length, 'bytes, exports:', ciExports.length);
           "
 
       - name: lint and static checks

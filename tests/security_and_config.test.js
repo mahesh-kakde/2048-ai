@@ -230,12 +230,15 @@ test('noscript fallback, global footer, corner symmetry notes, and repo document
   const techModal = html.slice(html.indexOf('id="tab-technical"'), html.indexOf('id="tab-technical"') + 2000);
   assert.equal(/github\.com/.test(techModal), false);
 
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const expectedTag = `v${pkg.version}`;
   for (const page of [html, html404]) {
+    assert.ok(page.includes(`<span class="version-tag">${expectedTag}</span>`), `version tag mismatch (${expectedTag})`);
     assert.match(page, /Created by <a href="https:\/\/maheshkakde\.com"[^>]*>Mahesh Kakde<\/a>/);
     assert.match(page, /<a href="https:\/\/github\.com\/mahesh-kakde\/2048-ai"[^>]*>GitHub<\/a>/);
   }
 
-  for (const rel of ['index.html', '404.html', 'style.css', 'vercel.json', 'js/game.js', 'js/ui.js', 'js/ai.js', 'js/main.js']) {
+  for (const rel of ['index.html', '404.html', 'style.css', 'vercel.json', 'js/game.js', 'js/ui.js', 'js/ai.js', 'js/ai_worker.js', 'js/main.js']) {
     const content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.equal(/(?:127\.0\.0\.1|localhost|file:\/\/)/i.test(content), false, `local URL found in ${rel}`);
   }

@@ -159,15 +159,28 @@ try {
   assert.deepEqual(bannerFit, { noScroll: true, footerVisible: true, bannerVisible: true });
   await page.click('#status-close');
 
-  // verify rapid ai toggle + reset safety
+  // verify rapid ai toggle + reset safety, turbo worker scoring, and mid-game reload persistence
   await page.click('#ai-btn');
   await page.click('#ai-btn');
   await page.click('#ai-btn');
   await page.waitForTimeout(400);
   await page.click('#new-game-btn');
-  await page.waitForTimeout(350);
+  await page.waitForTimeout(200);
   assert.equal(await page.textContent('#score'), '0');
   assert.equal(await page.textContent('#ai-btn'), 'let ai play');
+
+  await page.click('#speed-btn');
+  assert.equal(await page.textContent('#speed-btn'), 'speed: turbo');
+  await page.click('#ai-btn');
+  await page.waitForFunction(() => Number(document.getElementById('score').textContent) > 0, null, { timeout: 5000 });
+  await page.click('#ai-btn');
+  assert.equal(await page.textContent('#ai-btn'), 'let ai play');
+  const scoreBeforeReload = await page.textContent('#score');
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.AI && window.AI.is_wasm_ready() === true);
+  assert.equal(await page.textContent('#score'), scoreBeforeReload);
+  await page.click('#new-game-btn');
+  assert.equal(await page.textContent('#score'), '0');
 
   // verify aria modal dialog, eager image visibility, key isolation, touch-action, focus restoration, and zero telemetry errors
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.board-wrapper')).touchAction), 'none');
