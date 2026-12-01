@@ -1,3 +1,12 @@
+/* google sans (c) 2025 the google sans project authors, sil open font license 1.1 */
+@font-face {
+  font-family: 'Google Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('fonts/google-sans-latin.woff2') format('woff2');
+}
+
 *,
 *::before,
 *::after {
@@ -39,7 +48,7 @@
   --tile-text-light: #f9f6f2;
 
   --font-body: 'Google Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'Google Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Google Sans', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --board-size: clamp(156px, min(calc(100vw - 28px), calc(100dvh - 296px)), 376px);
   --cell-gap: 7px;

@@ -63,6 +63,7 @@ function buildDist(outDir = path.join(ROOT, 'dist'), rootDir = ROOT) {
   writeOutFile(outDir, wasmRel, fs.readFileSync(wasmSrc));
 
   const hashableAssets = [
+    'fonts/google-sans-latin.woff2',
     'style.css',
     'high-score-1.webp',
     'high-score-2.webp',
@@ -81,7 +82,10 @@ function buildDist(outDir = path.join(ROOT, 'dist'), rootDir = ROOT) {
       throw new Error(`missing required runtime file: ${rel}`);
     }
     let content = fs.readFileSync(src);
-    if (rel === 'js/ai.js') {
+    if (rel === 'style.css') {
+      const fontOrig = 'fonts/google-sans-latin.woff2';
+      content = Buffer.from(content.toString('utf8').split(fontOrig).join(assetMap[fontOrig]), 'utf8');
+    } else if (rel === 'js/ai.js') {
       // production serves wasm via fetch(); keep embedded base64 only in source for local file:// use
       content = Buffer.from(stripEmbeddedWasm(content.toString('utf8')), 'utf8');
     }

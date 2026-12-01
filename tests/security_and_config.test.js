@@ -34,6 +34,7 @@ test('vercel.json enforces hashed asset immutability and strict CSP without unsa
   const hashedPath = '/' + getWasmBinaryPath();
 
   assert.equal(resolveVercelHeaders(cfg, hashedPath)['Cache-Control'], 'public, max-age=31536000, immutable');
+  assert.equal(resolveVercelHeaders(cfg, '/fonts/google-sans-latin.a1b2c3d4.woff2')['Cache-Control'], 'public, max-age=31536000, immutable');
   assert.equal(resolveVercelHeaders(cfg, '/style.a1b2c3d4.css')['Cache-Control'], 'public, max-age=31536000, immutable');
   assert.equal(resolveVercelHeaders(cfg, '/high-score-1.a1b2c3d4.webp')['Cache-Control'], 'public, max-age=31536000, immutable');
   assert.equal(resolveVercelHeaders(cfg, '/js/ai.a1b2c3d4.js')['Cache-Control'], 'public, max-age=31536000, immutable');
@@ -47,6 +48,10 @@ test('vercel.json enforces hashed asset immutability and strict CSP without unsa
   const headers = resolveVercelHeaders(cfg, '/');
   const csp = headers['Content-Security-Policy'];
   assert.ok(csp && csp.includes("script-src 'self' 'wasm-unsafe-eval'"));
+  assert.ok(csp.includes("style-src 'self';"));
+  assert.ok(csp.includes("font-src 'self';"));
+  assert.equal(csp.includes('fonts.googleapis.com'), false);
+  assert.equal(csp.includes('fonts.gstatic.com'), false);
   assert.ok(csp.includes("object-src 'none'"));
   assert.ok(csp.includes("frame-ancestors 'none'"));
   assert.equal(csp.includes("'unsafe-inline'"), false);
@@ -150,6 +155,7 @@ test('dist build strictly includes runtime assets and excludes notebooks, c sour
     const expectedPatterns = [
       /^404\.html$/,
       /^favicon\.ico$/,
+      /^fonts\/google-sans-latin\.[0-9a-f]{8}\.woff2$/,
       /^high-score-1\.[0-9a-f]{8}\.webp$/,
       /^high-score-2\.[0-9a-f]{8}\.webp$/,
       /^index\.html$/,
@@ -168,6 +174,7 @@ test('dist build strictly includes runtime assets and excludes notebooks, c sour
 
     const builtHtml = fs.readFileSync(path.join(tmpOut, 'index.html'), 'utf8');
     const built404 = fs.readFileSync(path.join(tmpOut, '404.html'), 'utf8');
+    const hashedFont = actual.find(f => /^fonts\/google-sans-latin\.[0-9a-f]{8}\.woff2$/.test(f));
     const hashedCss = actual.find(f => /^style\.[0-9a-f]{8}\.css$/.test(f));
     const hashedAi = actual.find(f => /^js\/ai\.[0-9a-f]{8}\.js$/.test(f));
     assert.ok(builtHtml.includes(`href="${hashedCss}"`));
@@ -175,6 +182,10 @@ test('dist build strictly includes runtime assets and excludes notebooks, c sour
     assert.ok(built404.includes(`href="/${hashedCss}"`));
     assert.equal(/href="style\.css"/.test(builtHtml), false);
     assert.equal(/href="\/style\.css"/.test(built404), false);
+
+    const builtCss = fs.readFileSync(path.join(tmpOut, hashedCss), 'utf8');
+    assert.ok(builtCss.includes(`url('${hashedFont}')`));
+    assert.equal(builtCss.includes("url('fonts/google-sans-latin.woff2')"), false);
 
     const builtAiCode = fs.readFileSync(path.join(tmpOut, hashedAi), 'utf8');
     assert.ok(builtAiCode.includes('const EMBEDDED_WASM_B64 = "";'));
