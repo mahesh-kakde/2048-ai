@@ -17,6 +17,8 @@ const MIME = {
   '.wasm': 'application/wasm',
   '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
   '.c': 'text/plain; charset=utf-8',
   '.json': 'application/json'
 };
@@ -164,6 +166,11 @@ try {
   assert.equal(tel.error_count, 0);
   assert.equal(tel.engine_mode, 'wasm');
   assert.equal(await page.evaluate(() => Boolean(document.querySelector('noscript'))), true);
+
+  for (const staticPath of ['/favicon.ico', '/robots.txt']) {
+    const r = await page.goto(`${baseUrl}${staticPath}`);
+    assert.equal(r.status(), 200, `expected 200 on ${staticPath}`);
+  }
 
   // verify non-runtime files are not served from dist
   checkingExpected404 = true;

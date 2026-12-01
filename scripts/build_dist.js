@@ -91,6 +91,15 @@ function buildDist(outDir = path.join(ROOT, 'dist'), rootDir = ROOT) {
     copiedFiles.push(hashedRel);
   }
 
+  for (const staticRel of ['favicon.ico', 'robots.txt']) {
+    const src = path.join(rootDir, staticRel);
+    if (!fs.existsSync(src)) {
+      throw new Error(`missing required runtime file: ${staticRel}`);
+    }
+    writeOutFile(outDir, staticRel, fs.readFileSync(src));
+    copiedFiles.push(staticRel);
+  }
+
   for (const htmlRel of ['index.html', '404.html']) {
     const src = path.join(rootDir, htmlRel);
     if (!fs.existsSync(src)) {

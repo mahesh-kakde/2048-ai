@@ -37,6 +37,8 @@ test('vercel.json enforces hashed asset immutability and strict CSP without unsa
   assert.equal(resolveVercelHeaders(cfg, '/style.a1b2c3d4.css')['Cache-Control'], 'public, max-age=31536000, immutable');
   assert.equal(resolveVercelHeaders(cfg, '/high-score-1.a1b2c3d4.webp')['Cache-Control'], 'public, max-age=31536000, immutable');
   assert.equal(resolveVercelHeaders(cfg, '/js/ai.a1b2c3d4.js')['Cache-Control'], 'public, max-age=31536000, immutable');
+  assert.equal(resolveVercelHeaders(cfg, '/favicon.ico')['Cache-Control'], 'public, max-age=86400, stale-while-revalidate=604800');
+  assert.equal(resolveVercelHeaders(cfg, '/robots.txt')['Cache-Control'], 'public, max-age=3600');
   assert.equal(resolveVercelHeaders(cfg, '/style.css')['Cache-Control'], undefined);
   assert.equal(resolveVercelHeaders(cfg, '/js/ai.js')['Cache-Control'], undefined);
   assert.equal(resolveVercelHeaders(cfg, '/wasm/engine.wasm')['Cache-Control'], 'public, max-age=0, must-revalidate');
@@ -147,6 +149,7 @@ test('dist build strictly includes runtime assets and excludes notebooks, c sour
     const actual = listRel(tmpOut).sort();
     const expectedPatterns = [
       /^404\.html$/,
+      /^favicon\.ico$/,
       /^high-score-1\.[0-9a-f]{8}\.webp$/,
       /^high-score-2\.[0-9a-f]{8}\.webp$/,
       /^index\.html$/,
@@ -154,6 +157,7 @@ test('dist build strictly includes runtime assets and excludes notebooks, c sour
       /^js\/game\.[0-9a-f]{8}\.js$/,
       /^js\/main\.[0-9a-f]{8}\.js$/,
       /^js\/ui\.[0-9a-f]{8}\.js$/,
+      /^robots\.txt$/,
       /^style\.[0-9a-f]{8}\.css$/,
       new RegExp('^' + getWasmBinaryPath().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$')
     ];
