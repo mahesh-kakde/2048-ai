@@ -9,7 +9,7 @@ const { buildDist } = require('../scripts/build_dist');
 test('legacy v2/v3 model files and script tags remain excluded from production runtime', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const scriptSrcs = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(scriptSrcs, ['js/game.js', 'js/ui.js', 'js/ai.js', 'js/main.js']);
+  assert.deepEqual(scriptSrcs, ['js/game.js', 'js/ui.js', 'js/ai.js', 'js/main.js', 'js/analytics_consent.js']);
 
   for (const legacy of ['model/pdf_tables_v4.bin', 'model/tuples_v3.bin', 'js/nn.js', 'js/tablebase.js', 'js/tuple.js']) {
     assert.equal(fs.existsSync(path.join(ROOT, legacy)), false, `legacy artifact exists: ${legacy}`);
@@ -25,6 +25,8 @@ test('legacy v2/v3 model files and script tags remain excluded from production r
 test('404 page uses root-relative stylesheet and home navigation routes', () => {
   const html = fs.readFileSync(path.join(ROOT, '404.html'), 'utf8');
   assert.ok(html.includes('href="/style.css"'));
+  assert.ok(html.includes('src="/js/analytics_consent.js"'));
+  assert.ok(html.includes('data-consent-bar'));
   assert.ok(html.includes('href="/"'));
   assert.equal(/href="style\.css"/.test(html), false);
 });
@@ -39,6 +41,7 @@ test('vercel.json enforces hashed asset immutability and strict CSP without unsa
   assert.equal(resolveVercelHeaders(cfg, '/high-score-1.a1b2c3d4.webp')['Cache-Control'], 'public, max-age=31536000, immutable');
   assert.equal(resolveVercelHeaders(cfg, '/js/ai.a1b2c3d4.js')['Cache-Control'], 'public, max-age=31536000, immutable');
   assert.equal(resolveVercelHeaders(cfg, '/js/ai_worker.a1b2c3d4.js')['Cache-Control'], 'public, max-age=31536000, immutable');
+  assert.equal(resolveVercelHeaders(cfg, '/js/analytics_consent.a1b2c3d4.js')['Cache-Control'], 'public, max-age=31536000, immutable');
   assert.equal(resolveVercelHeaders(cfg, '/favicon.ico')['Cache-Control'], 'public, max-age=86400, stale-while-revalidate=604800');
   assert.equal(resolveVercelHeaders(cfg, '/robots.txt')['Cache-Control'], 'public, max-age=3600');
   assert.equal(resolveVercelHeaders(cfg, '/style.css')['Cache-Control'], undefined);
@@ -48,10 +51,12 @@ test('vercel.json enforces hashed asset immutability and strict CSP without unsa
 
   const headers = resolveVercelHeaders(cfg, '/');
   const csp = headers['Content-Security-Policy'];
-  assert.ok(csp && csp.includes("script-src 'self' 'wasm-unsafe-eval'"));
+  assert.ok(csp && csp.includes("script-src 'self' 'wasm-unsafe-eval' https://*.clarity.ms"));
   assert.ok(csp.includes("worker-src 'self';"));
   assert.ok(csp.includes("style-src 'self';"));
   assert.ok(csp.includes("font-src 'self';"));
+  assert.ok(csp.includes("img-src 'self' data: https://*.clarity.ms https://c.bing.com;"));
+  assert.ok(csp.includes("connect-src 'self' https://*.clarity.ms;"));
   assert.equal(csp.includes('fonts.googleapis.com'), false);
   assert.equal(csp.includes('fonts.gstatic.com'), false);
   assert.ok(csp.includes("object-src 'none'"));
@@ -165,6 +170,7 @@ test('dist build strictly includes runtime assets and excludes notebooks, c sour
       /^index\.html$/,
       /^js\/ai\.[0-9a-f]{8}\.js$/,
       /^js\/ai_worker\.[0-9a-f]{8}\.js$/,
+      /^js\/analytics_consent\.[0-9a-f]{8}\.js$/,
       /^js\/game\.[0-9a-f]{8}\.js$/,
       /^js\/main\.[0-9a-f]{8}\.js$/,
       /^js\/ui\.[0-9a-f]{8}\.js$/,
@@ -184,10 +190,13 @@ test('dist build strictly includes runtime assets and excludes notebooks, c sour
     const hashedGame = actual.find(f => /^js\/game\.[0-9a-f]{8}\.js$/.test(f));
     const hashedAi = actual.find(f => /^js\/ai\.[0-9a-f]{8}\.js$/.test(f));
     const hashedWorker = actual.find(f => /^js\/ai_worker\.[0-9a-f]{8}\.js$/.test(f));
+    const hashedConsent = actual.find(f => /^js\/analytics_consent\.[0-9a-f]{8}\.js$/.test(f));
     const hashedMain = actual.find(f => /^js\/main\.[0-9a-f]{8}\.js$/.test(f));
     assert.ok(builtHtml.includes(`href="${hashedCss}"`));
     assert.ok(builtHtml.includes(`src="${hashedAi}"`));
+    assert.ok(builtHtml.includes(`src="${hashedConsent}"`));
     assert.ok(built404.includes(`href="/${hashedCss}"`));
+    assert.ok(built404.includes(`src="/${hashedConsent}"`));
     assert.equal(/href="style\.css"/.test(builtHtml), false);
     assert.equal(/href="\/style\.css"/.test(built404), false);
 
@@ -204,7 +213,7 @@ test('dist build strictly includes runtime assets and excludes notebooks, c sour
     const builtAiCode = fs.readFileSync(path.join(tmpOut, hashedAi), 'utf8');
     assert.ok(builtAiCode.includes('const EMBEDDED_WASM_B64 = "";'));
     let distCoreBytes = Buffer.byteLength(builtHtml, 'utf8');
-    for (const rel of [hashedCss, hashedAi, hashedWorker, hashedMain, actual.find(f => /^js\/game\./.test(f)), actual.find(f => /^js\/ui\./.test(f)), getWasmBinaryPath()]) {
+    for (const rel of [hashedCss, hashedAi, hashedWorker, hashedConsent, hashedMain, actual.find(f => /^js\/game\./.test(f)), actual.find(f => /^js\/ui\./.test(f)), getWasmBinaryPath()]) {
       distCoreBytes += fs.statSync(path.join(tmpOut, rel)).size;
     }
     assert.ok(distCoreBytes < 120 * 1024, `built dist core runtime exceeds 120 KB budget: ${distCoreBytes} bytes`);
@@ -239,7 +248,7 @@ test('noscript fallback, global footer, corner symmetry notes, and repo document
     assert.match(page, /<a href="https:\/\/github\.com\/mahesh-kakde\/2048-ai"[^>]*>GitHub<\/a>/);
   }
 
-  for (const rel of ['index.html', '404.html', 'style.css', 'vercel.json', 'js/game.js', 'js/ui.js', 'js/ai.js', 'js/ai_worker.js', 'js/main.js']) {
+  for (const rel of ['index.html', '404.html', 'style.css', 'vercel.json', 'js/game.js', 'js/ui.js', 'js/ai.js', 'js/ai_worker.js', 'js/main.js', 'js/analytics_consent.js']) {
     const content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.equal(/(?:127\.0\.0\.1|localhost|file:\/\/)/i.test(content), false, `local URL found in ${rel}`);
   }

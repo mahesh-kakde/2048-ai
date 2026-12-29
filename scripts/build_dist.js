@@ -71,7 +71,8 @@ function buildDist(outDir = path.join(ROOT, 'dist'), rootDir = ROOT) {
     'js/ui.js',
     'js/ai.js',
     'js/ai_worker.js',
-    'js/main.js'
+    'js/main.js',
+    'js/analytics_consent.js'
   ];
 
   const assetMap = {};

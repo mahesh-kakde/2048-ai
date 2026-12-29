@@ -94,6 +94,14 @@ try {
   assert.equal(mainResp.status(), 200);
   assert.ok(mainResp.headers()['content-security-policy'], 'csp header missing on /');
 
+  // verify consent popup renders without clarity loading on non-prod host and saves choice
+  await page.waitForSelector('[data-consent-bar].is-visible');
+  const clarityLoadedOnLocal = await page.evaluate(() => Boolean(document.querySelector('script[src*="clarity.ms"]')));
+  assert.equal(clarityLoadedOnLocal, false, 'clarity must not load on non-prod hosts');
+  await page.click('[data-consent-action="denied"]');
+  await page.waitForFunction(() => document.querySelector('[data-consent-bar]').hidden === true);
+  assert.ok((await page.evaluate(() => document.cookie)).includes('mk_analytics_consent=denied'));
+
   await page.waitForFunction(() => window.AI && window.AI.is_wasm_ready() === true);
 
   // verify 65,536 merge decision, bottom-right handoff orientation, and 8-bit bitboard round-trip inside browser wasm
@@ -226,7 +234,7 @@ try {
       const bg = getComputedStyle(document.body).backgroundColor;
       const footer = document.querySelector('footer.footer');
       const doc = document.documentElement;
-      return Boolean(bg && bg !== 'rgba(0, 0, 0, 0)' && footer && footer.textContent.includes('Created by Mahesh Kakde') && doc.scrollHeight <= doc.clientHeight);
+      return Boolean(bg && bg !== 'rgba(0, 0, 0, 0)' && footer && footer.textContent.includes('Created by Mahesh Kakde') && doc.scrollHeight <= doc.clientHeight && document.querySelector('[data-consent-bar]')?.hidden === true);
     });
     assert.equal(ok404, true, '404 stylesheet, single-screen fit, or global footer failed');
   } finally {
