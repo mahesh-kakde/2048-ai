@@ -1515,18 +1515,14 @@ noscript {
 }
 
 @media (max-width: 639px) {
-  .consent-bar {
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    width: min(390px, calc(100% - 24px));
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    padding: 14px 10px 10px;
-    border-radius: 22px;
-  }
-
-  .consent-copy { padding-inline: 4px; }
-  .consent-actions .consent-btn { flex: 1 1 0; }
+  .consent-bar{bottom:0;width:100%;max-width:none;gap:12px;padding:8px 14px calc(8px + env(safe-area-inset-bottom,0px));border:0;border-top:1px solid #d4d4ce;border-radius:0;background:#ecece8;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .consent-copy{flex:1;font-size:.8125rem;line-height:1.38;text-wrap:balance}
+  .consent-actions{gap:0}
+  .consent-btn{min-height:44px;padding:0;border-radius:0;background:0 0;text-decoration:underline 1.5px;text-underline-offset:3px}
+  .consent-btn:is(:hover,:active){background-color:transparent;transform:none}
+  .consent-btn:focus-visible{border-radius:6px;outline-offset:-2px}
+  .consent-btn:first-child{padding:0 10px 0 6px;font-weight:500;color:#61615d;text-decoration-color:#51514e73}
+  .consent-btn:last-child{padding-left:10px;background:linear-gradient(#1d1d1f2e 0 0) left/1px 16px no-repeat;color:#0f6b5e;text-decoration-color:#0f6b5e61}
 }
 
 @media (prefers-reduced-motion: reduce) {
